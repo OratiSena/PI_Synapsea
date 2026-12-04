@@ -27,8 +27,8 @@ function databaseOptions() {
 
 const pool = new Pool({
   ...databaseOptions(),
-  max: 4,
-  idleTimeoutMillis: 10_000,
+  max: process.env.VERCEL_ENV === "production" ? 2 : 4,
+  idleTimeoutMillis: process.env.VERCEL_ENV === "production" ? 1500 : 10_000,
   connectionTimeoutMillis: 5_000
 });
 pool.on("error", (error) => console.error("Conexao PostgreSQL encerrada:", error.code));
