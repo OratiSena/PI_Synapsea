@@ -61,7 +61,7 @@ A arquitetura contempla três ambientes de visualização:
 | Thermal Studio | Visualização e processamento local |
 | SaaS | Monitoramento e gerenciamento remoto |
 
-O ESP32-S3 envia diretamente à API. O Thermal Studio continua disponível para uso local independente. A PCB Rev.C ainda exige validação física.
+O ESP32-S3 envia diretamente à API oficial. O [monitoramento no domínio oficial](https://synapsea-rho.vercel.app/pages/monitoring.html) foi validado com o MI0802 real. O Thermal Studio continua disponível para uso local independente. A PCB Rev.C ainda exige validação física.
 
 ## 04. Hardware
 
