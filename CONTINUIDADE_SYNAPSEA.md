@@ -304,3 +304,12 @@ A senha nova foi recebida por janela local DPAPI. A conexão TLS com o pooler de
 O backup completo foi criptografado com DPAPI fora do repositório em `%LOCALAPPDATA%/Synapsea/release-private/backup-oficial-20261204-164507.dump.dpapi`. A cópia foi descriptografada em memória, conferida contra o original e lida integralmente pelo `pg_restore`. O catálogo inclui usuários, dispositivos e históricos térmico e cardiovascular. O SHA-256 da cópia cifrada consta no manifesto local. Nenhuma restauração foi aplicada a um banco.
 
 A auditoria em transação somente leitura encontrou 23 migrations aplicadas. Seis têm timestamp diferente do repositório, mas o mesmo nome e SQL equivalente. Os objetos e permissões correspondentes estão presentes. A integração térmica não introduz migration adicional, então reaplicar as seis alteraria o histórico sem necessidade.
+### Publicação e validação em produção — 04/12/2026
+
+O [PR #2](https://github.com/OratiSena/PI_Synapsea/pull/2) passou pelas verificações da Vercel e foi mesclado em `main` no commit `f5efeea3f6317b8a0d4d7f57b6eefe4eb00ee4f5`. Os quatro testes do SaaS passaram com PostgreSQL descartável. O redeploy `dpl_7Kzg2n29t6iU4TqA4ZUogiBqpWpV` ativou o escopo de demonstração no domínio oficial. O backup completo anterior foi criptografado e lido integralmente. Nenhuma migration foi reaplicada.
+
+A conta da banca é não administrativa e tem acesso apenas a `MI0802-DEMO-BANCA-01`, em grupo exclusivo sem paciente vinculado. O teste oficial confirmou login, visibilidade de uma única placa e HTTP 403 nas rotas de pacientes, histórico e cardiovascular. As credenciais foram entregues em janela local protegida.
+
+O firmware foi gravado somente no slot de aplicação, preservando a configuração de Wi-Fi. O ESP32 confirmou quatro quadros aceitos pela API oficial, usando credencial individual e TLS. Com a serial fechada, o Chrome em viewport móvel apresentou dez quadros distintos de 80 × 62, com intervalo médio de 2.010 ms, renderização Suave HD e indicador online. Uma consulta posterior confirmou três novos quadros entre 17:12:33 e 17:12:39 BRT.
+
+O teste oficial no celular físico por 4G/5G, o ciclo de alimentação em fonte independente e a validação física da PCB Rev.C continuam no roteiro do manual. Os segredos do Preview permanecem disponíveis para o ambiente isolado e rollback. Planeje sessões de demonstração de duração controlada de acordo com os limites de armazenamento.
