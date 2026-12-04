@@ -1,0 +1,12 @@
+﻿Data: 04/12/2026 04:13
+Modelo: qwen3:4b-instruct
+Maquina: DESKTOP-N0CKSV6
+GPU (nome, VRAM usada, VRAM total): NVIDIA GeForce GTX 1650, 2966 MiB, 4096 MiB
+Tempo de resposta: 27.6 s
+num_ctx=4096 temperature=0.2 num_predict=450
+
+Em última hora, sua frequência cardíaca média foi de 79 bpm, com variações entre 72 e 84 bpm, e o SpO2 permaneceu estável em torno de 97%, com valores entre 96% e 98%. Essas leituras indicam um padrão normal, mas o sensor de oximetria é de protótipo, não certificado, e pode apresentar imprecisão em condições de luz, movimento ou contato fraco.
+
+O mapa térmico mostra temperatura de superfície da pele com média de 32,0 °C, variando de 29,1 °C a 34,6 °C. Essa temperatura não representa a temperatura corporal central, e variações são normais devido a atividade física, ambiente ou posição corporal.
+
+Limitações: há apenas 4 leituras de oximetria (3 com dedo detectado), e a última leitura (há 2 min) foi descartada por falta de dedo. O mapa térmico é de superfície e não reflete temperatura interna. Não há dados para diagnóstico ou avaliação clínica definitiva.
