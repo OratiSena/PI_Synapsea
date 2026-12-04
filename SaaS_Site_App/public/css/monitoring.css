@@ -23,21 +23,6 @@
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
 }
 
-.temperature-scale {
-  height: 10px;
-  margin-top: 14px;
-  background: linear-gradient(90deg, #0e4c92, #00bea0, #facc15, #ef4444);
-  border-radius: 999px;
-}
-
-.scale-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 7px;
-  color: var(--muted);
-  font-size: 0.68rem;
-}
-
 .temperature-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -107,4 +92,12 @@
     min-height: 310px;
     padding: 10px;
   }
+}
+.thermal-connection-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
 }

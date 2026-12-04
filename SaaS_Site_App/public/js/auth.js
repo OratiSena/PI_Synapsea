@@ -45,7 +45,7 @@
       try {
         const data = await submitAuth("/auth/login", Object.fromEntries(new FormData(form)));
         saveSession(data.token, data.user);
-        window.location.replace("index.html");
+        window.location.replace(data.user.thermalDemo ? "pages/monitoring.html" : "index.html");
       } catch (error) {
         setMessage(error.message);
         if (error.code === "EMAIL_CONFIRMATION_REQUIRED") {
@@ -156,7 +156,9 @@
       window.addEventListener("hashchange", () => window.location.reload());
       return bindAccount();
     }
-    if (isAuthenticated()) return window.location.replace("index.html");
+    if (isAuthenticated()) {
+      return window.location.replace(getCurrentUser()?.thermalDemo ? "pages/monitoring.html" : "index.html");
+    }
     bindLogin();
     bindRegister();
   });

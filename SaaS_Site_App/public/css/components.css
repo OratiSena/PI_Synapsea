@@ -381,3 +381,17 @@
     width: 100%;
   }
 }
+
+.temperature-scale {
+  height: 10px;
+  margin-top: 14px;
+  border-radius: 999px;
+}
+
+.scale-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 0.68rem;
+}

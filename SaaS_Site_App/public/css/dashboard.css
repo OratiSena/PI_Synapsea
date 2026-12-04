@@ -459,3 +459,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.dashboard-temperature-scale {
+  width: min(100%, 620px);
+}

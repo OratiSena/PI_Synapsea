@@ -148,12 +148,12 @@
             </article>
             <article class="card">
               <div class="card-header">
-                <div><h2>Mapa térmico</h2><p id="dashboard-heatmap-description">Interpolação mais recente do Waveshare 80×62.</p></div>
+                <div><h2>Mapa térmico</h2><p id="dashboard-thermal-canvas-source">Visualização da leitura térmica mais recente.</p></div>
                 <a class="btn btn-sm" href="pages/monitoring.html">Ampliar</a>
               </div>
               <div class="card-body dashboard-heatmap">
                 <canvas id="dashboard-thermal-canvas" aria-label="Mapa térmico interpolado"></canvas>
-                <div id="dashboard-thermal-canvas-empty"></div>
+                <div id="dashboard-thermal-canvas-empty"></div><div id="dashboard-thermal-canvas-scale" class="dashboard-temperature-scale hidden"><div class="temperature-scale"></div><div class="scale-labels"><span data-scale-min></span><span>Escala da imagem</span><span data-scale-max></span></div></div>
               </div>
             </article>
           </div>

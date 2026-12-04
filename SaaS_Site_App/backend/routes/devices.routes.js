@@ -46,6 +46,17 @@ router.get("/assignments", authenticateToken, async (request, response, next) =>
 
 router.get("/", authenticateToken, async (request, response, next) => {
   try {
+    if (request.user.demonstrationDeviceId) {
+      const visibility = dataVisibility(request.user, "da");
+      const rows = await db.query(
+        `SELECT d.id, d.name, d.type, d.status, d.last_sync AS "lastSync", d.sensor_kind AS kind
+         FROM synapsea.devices d
+         JOIN synapsea.device_assignments da ON da.device_id = d.id AND da.active
+         WHERE d.id = ? AND d.sensor_kind = 'thermal' AND da.patient_id IS NULL AND ${visibility.sql}`,
+        [request.user.demonstrationDeviceId, ...visibility.params]
+      );
+      return response.json({ data: rows });
+    }
     const visibility = request.user.role === "admin"
       ? { sql: organizationAdminScope("d.organization_id"), params: [request.user.id] }
       : dataVisibility(request.user, "da");

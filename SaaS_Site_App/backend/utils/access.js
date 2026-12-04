@@ -151,6 +151,10 @@ function buildReadingScope(request, alias) {
   const conditions = [visibility.sql];
   const params = [...visibility.params];
   const { patientId, deviceId, groupId } = request.query || {};
+  if (request.user.demonstrationDeviceId) {
+    conditions.push(`${alias}.device_id = ? AND ${alias}.patient_id IS NULL`);
+    params.push(request.user.demonstrationDeviceId);
+  }
 
   if (patientId) {
     conditions.push(`${alias}.patient_id = ?`);
