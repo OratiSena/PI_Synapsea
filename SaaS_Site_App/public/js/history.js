@@ -26,7 +26,7 @@
     const type = document.getElementById("history-type").value;
     return readings.filter((item) => {
       const itemPatient = String(item.patientId || item.patient_id || "").toLowerCase();
-      const itemDate = item.timestamp ? new Date(item.timestamp).toISOString().slice(0, 10) : "";
+      const itemDate = localCalendarDate(item.timestamp);
       return (!patient || itemPatient.includes(patient))
         && (!date || itemDate === date)
         && (!type || item.readingType === type);

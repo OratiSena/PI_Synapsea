@@ -272,9 +272,9 @@
     setText("dashboard-device-description", simulated ? "Cenário educacional."
       : combined ? "Placas cardíaca e térmica do grupo." : "Última sincronização informada.");
     renderInsight(data.insight, simulated);
-    setText("dashboard-heatmap-description", simulated ? "Temperatura superficial simulada." : "Interpolação mais recente do Waveshare 80×62.");
+    setText("dashboard-thermal-canvas-source", simulated ? "Temperatura superficial simulada." : "Visualização da leitura térmica mais recente.");
     renderThermalHeatmap("dashboard-thermal-canvas", temperature,
-      simulated ? "Este cenário não contém mapa térmico." : "Sem mapa térmico da PCB selecionada.", simulated);
+      simulated ? "Este cenário não contém mapa térmico." : "Sem mapa térmico da PCB selecionada.", simulated, source?.key);
 
     const hasReadings = Boolean(vitals || data.temperature || readings?.length || data.temperatureHistory?.length);
     const message = document.getElementById("dashboard-api-message");

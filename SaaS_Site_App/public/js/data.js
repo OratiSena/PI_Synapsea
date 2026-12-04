@@ -39,7 +39,7 @@
     }));
   }
 
-  async function request(path, options = {}, fallback = null) {
+  async function request(path, options = {}, fallback = null, accessDeniedFallback = fallback) {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 4500);
     try {
@@ -53,7 +53,13 @@
         },
         signal: controller.signal
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          setApiStatus(false, `HTTP ${response.status}`);
+          return accessDeniedFallback;
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
       const payload = response.status === 204 ? null : await response.json();
       setApiStatus(true);
       return payload && Object.prototype.hasOwnProperty.call(payload, "data") ? payload.data : payload;
@@ -69,7 +75,8 @@
 
   const getLatestVitals = (query = "") => request(`/vitals/latest${query}`, {}, null);
   const getVitalsHistory = (query = "") => request(`/vitals/history${query}`, {}, []);
-  const getLatestTemperature = (query = "") => request(`/temperature/latest${query}`, {}, null);
+  const getLatestTemperature = (query = "", fallback = null) =>
+    request(`/temperature/latest${query}`, { cache: "no-store" }, fallback, null);
   const getTemperatureHistory = (query = "") => request(`/temperature/history${query}`, {}, []);
   const getDevices = () => request("/devices", {}, []);
   const getAlerts = (query = "", fallback = []) => request(`/alerts${query}`, {}, fallback);

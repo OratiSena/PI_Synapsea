@@ -5,6 +5,16 @@ const { join } = require("node:path");
 function databaseOptions() {
   if (!process.env.DATABASE_URL) throw new Error("Configure DATABASE_URL para o PostgreSQL.");
   const url = new URL(process.env.DATABASE_URL);
+  const previewRef = process.env.SYNAPSEA_PREVIEW_DB_REF;
+  if (process.env.VERCEL_ENV === "preview" || previewRef) {
+    const relatedPooler = /^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname)
+      && url.username.endsWith(`.${previewRef}`);
+    const relatedDirectHost = url.hostname === `db.${previewRef}.supabase.co`;
+    if (!/^[a-z0-9]{20}$/.test(previewRef || "") || url.protocol !== "postgresql:"
+        || url.pathname !== "/postgres" || !(relatedPooler || relatedDirectHost)) {
+      throw new Error("O Preview exige o banco Supabase isolado configurado em SYNAPSEA_PREVIEW_DB_REF.");
+    }
+  }
   const isSupabase = /\.(?:supabase\.co|pooler\.supabase\.com)$/.test(url.hostname);
   if (!isSupabase) return { connectionString: url.href };
   // pg's URL SSL arguments override a separately supplied certificate.

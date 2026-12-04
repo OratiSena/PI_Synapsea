@@ -14,20 +14,23 @@
     <main class="page-main">
       <div class="page-content">
         <section class="page-heading">
-          <div><h1>Monitoramento térmico</h1><p>Mapa térmico interpolado a partir das leituras do sensor Waveshare 80×62.</p></div>
-          <span class="badge badge-info" id="heatmap-time">Aguardando leitura real</span>
+          <div><h1>Monitoramento térmico</h1><p>Visualização das temperaturas superficiais medidas pelo sensor.</p></div>
+          <div class="thermal-connection-status">
+            <span class="badge badge-info" id="thermal-connection" role="status">Aguardando leitura</span>
+            <time id="heatmap-time">Nenhuma leitura disponível</time>
+          </div>
         </section>
         <div class="monitoring-layout">
           <div>
             <article class="card">
-              <div class="card-header"><div><h2>Mapa térmico Waveshare 80×62</h2><p>Escala azul, verde, amarelo e vermelho com indicação do hotspot.</p></div><span class="badge badge-info" id="heatmap-source">Aguardando matriz</span></div>
+              <div class="card-header"><div><h2>Mapa térmico</h2><p>O marcador indica o hotspot da leitura.</p></div><span class="badge badge-info" id="thermal-canvas-source">Aguardando matriz</span></div>
               <div class="card-body">
                 <div class="heatmap-stage">
-                  <canvas id="thermal-canvas" aria-label="Mapa térmico do Waveshare 80×62"></canvas>
+                  <canvas id="thermal-canvas" aria-label="Mapa térmico"></canvas>
                   <div id="thermal-canvas-empty"></div>
                 </div>
-                <div class="temperature-scale"></div>
-                <div class="scale-labels"><span id="scale-min">--</span><span>Temperatura interpolada</span><span id="scale-max">--</span></div>
+                <div id="thermal-canvas-scale" class="hidden"><div class="temperature-scale"></div>
+                <div class="scale-labels"><span data-scale-min></span><span>Escala da imagem</span><span data-scale-max></span></div></div>
               </div>
             </article>
             <div class="temperature-stats">
@@ -42,12 +45,12 @@
               <div class="card-body" id="sensor-device-status"></div>
             </article>
             <article class="card">
-              <div class="card-header"><div><h2>Sobre o Waveshare 80×62</h2><p>Informações técnicas do módulo.</p></div></div>
+              <div class="card-header"><div><h2>Sobre o mapa térmico</h2><p>Informações sobre a visualização.</p></div></div>
               <div class="card-body">
                 <ul class="tech-list">
                   <li>Sensor térmico infravermelho</li>
-                  <li>Matriz interpolada recebida diretamente do ESP32</li>
-                  <li>Interpolação no navegador quando necessário</li>
+                  <li>Resolução nativa informada ao lado do mapa</li>
+                  <li>Interpolação para visualização</li>
                   <li>Identificação visual do hotspot</li>
                   <li>Aplicação educacional e experimental</li>
                 </ul>

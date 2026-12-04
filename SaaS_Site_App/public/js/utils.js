@@ -2,6 +2,18 @@
   "use strict";
 
   const locale = "pt-BR";
+  const timeZone = "America/Sao_Paulo";
+  const calendarFormatter = new Intl.DateTimeFormat("en", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit"
+  });
+
+  function localCalendarDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const parts = Object.fromEntries(calendarFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
 
   function safeNumber(value, fallback = null) {
     const number = Number(value);
@@ -14,7 +26,8 @@
     if (Number.isNaN(date.getTime())) return "--";
     return new Intl.DateTimeFormat(locale, {
       dateStyle: "short",
-      timeStyle: "short"
+      timeStyle: "short",
+      timeZone
     }).format(date);
   }
 
@@ -190,6 +203,7 @@
   window.SynapseaUtils = {
     formatSensorModel,
     formatDateTime,
+    localCalendarDate,
     formatRelativeTime,
     formatValue,
     getStatusLabel,

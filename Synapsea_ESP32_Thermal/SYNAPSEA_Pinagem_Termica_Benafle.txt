@@ -1,0 +1,170 @@
+SYNAPSEA | PINAGEM DA PCB TÉRMICA – REV.C
+Projeto Integrador – Engenharia da Computação – Senac
+Data: 01/12/2026 | Destinatário: Benafle (firmware)
+======================================================================
+
+1. HARDWARE E OBJETIVO
+----------------------------------------------------------------------
+Waveshare Thermal-45 Camera ESP32 Module (ESP32-S3 + MI0802, 80 × 62
+pixels), TFT SPI 2,4" 240 × 320 (ILI9341), touch resistivo XPT2046,
+botão de navegação e chave de backlight. A câmera é integrada ao módulo:
+manter o driver e os pinos internos do firmware Waveshare já utilizado.
+Não usar a pinagem do antigo ESP32 DevKit/AMG8833 do 7º semestre.
+
+Esta pinagem foi extraída dos registros PAD_NET do projeto EasyEDA
+SYNAPSEA_PCB1_DOUBLE_REVC.epro2 e cruzada com o pinout oficial do módulo.
+É a referência elétrica do layout atual, não uma confirmação de teste
+físico. A versão Single Side utiliza o mesmo esquemático, mas não está
+completamente roteada.
+
+2. GPIOs PARA O FIRMWARE – RESUMO
+----------------------------------------------------------------------
+FUNÇÃO                 GPIO / CONTATO WAVESHARE     REDE PCB
+SPI MOSI               GPIO11 (D11)                 SPI_MOSI
+SPI SCK                GPIO12 (D12)                 SPI_SCK
+SPI MISO               GPIO13 (D13)                 SPI_MISO
+TFT CS                 GPIO14 (D14)                 TFT_CS
+TFT DC                 GPIO47 (D47)                 TFT_DC
+TFT RESET              GPIO39 (D39)                 TFT_RST
+TOUCH CS               GPIO42 (D42)                 TOUCH_CS
+TOUCH IRQ              SDA (GPIO a confirmar)       TOUCH_IRQ
+BOTÃO NAV              GPIO48 (D48)                 BTN_NAV
+CHAVE BACKLIGHT        GPIO8  (D8)                  PWR_SW
+ALIMENTAÇÃO TFT        3V3 via resistor 0 ohm        TFT_VCC
+GND                    GND                         GND
+BACKLIGHT TFT          3V3 via MOSFET e 0 ohm        TFT_LED
+
+ATENÇÃO: GPIO8 está conectado ao nó da chave física e gate do MOSFET.
+Usar somente como entrada de leitura, nunca como saída enquanto a chave
+puder ligar esse nó diretamente ao GND. Não é PWM de backlight.
+GPIO48: verificar conflito com LED RGB onboard e firmware do fabricante
+antes de habilitar o botão. SW1 liga GPIO48 ao GND quando pressionado;
+utilizar pull-up interno apenas após confirmar que o GPIO está livre.
+A rede TOUCH_IRQ está ligada ao contato SDA; o número GPIO desse contato
+não foi confirmado. Iniciar o touch por polling (sem IRQ) e confirmar
+que o contato SDA não é utilizado pelo driver da câmera antes de conectar
+ou utilizar o sinal de interrupção.
+
+3. CONECTOR DN1 – WAVESHARE (2 × 10, PASSO 1,27 mm)
+----------------------------------------------------------------------
+DN1 é a numeração do conector da nossa PCB, NÃO a numeração do fabricante.
+A tabela inclui as duas numerações para evitar confusão após espelhamento.
+
+DN1  | PAD OFICIAL WS | CONTATO WS | REDE PCB       | USO
+ 01  |       19       | D45        | WS_D45         | Sem periférico
+ 02  |       20       | D48        | BTN_NAV        | Botão navegação
+ 03  |       17       | D35        | WS_D35         | Sem periférico
+ 04  |       18       | D47        | TFT_DC         | Display
+ 05  |       15       | D36        | WS_D36         | Sem periférico
+ 06  |       16       | D14        | TFT_CS         | Display
+ 07  |       13       | D37        | WS_D37         | Sem periférico
+ 08  |       14       | D13        | SPI_MISO       | TFT + touch
+ 09  |       11       | D39        | TFT_RST        | Display
+ 10  |       12       | D12        | SPI_SCK        | TFT + touch
+ 11  |        9       | SDA        | TOUCH_IRQ      | Validar antes de usar
+ 12  |       10       | D11        | SPI_MOSI       | TFT + touch
+ 13  |        7       | SCL        | WS_SCL         | Sem periférico
+ 14  |        8       | D46        | WS_D46         | Sem periférico
+ 15  |        5       | D42        | TOUCH_CS       | Touch
+ 16  |        6       | D8         | PWR_SW         | Chave/backlight
+ 17  |        3       | RXD0       | WS_RXD         | Sem periférico
+ 18  |        4       | GND        | GND            | Terra
+ 19  |        1       | TXD0       | WS_TXD         | Sem periférico
+ 20  |        2       | 3V3        | WS_3V3         | Alimentação
+
+Conferir fisicamente continuidade, orientação e pinagem antes de energizar.
+Não configurar D45/D46 (strapping), D35/D36/D37 ou UART como saídas extras.
+
+4. CONECTOR U1 – TFT ILI9341 + TOUCH XPT2046 (1 × 14, 2,54 mm)
+----------------------------------------------------------------------
+U1  | PINO DO DISPLAY | REDE PCB    | CONEXÃO
+ 1  | VCC             | TFT_VCC     | 3V3 via R1 = 0 ohm
+ 2  | GND             | GND         | GND
+ 3  | CS              | TFT_CS      | GPIO14
+ 4  | RESET           | TFT_RST     | GPIO39
+ 5  | DC              | TFT_DC      | GPIO47
+ 6  | SDI (MOSI)      | SPI_MOSI    | GPIO11
+ 7  | SCK             | SPI_SCK     | GPIO12
+ 8  | LED             | TFT_LED     | Backlight via Q1 e R2
+ 9  | SDO (MISO)      | SPI_MISO    | GPIO13
+10  | T_CLK           | SPI_SCK     | GPIO12
+11  | T_CS            | TOUCH_CS    | GPIO42
+12  | T_DIN           | SPI_MOSI    | GPIO11
+13  | T_DO            | SPI_MISO    | GPIO13
+14  | T_IRQ           | TOUCH_IRQ   | SDA (GPIO pendente)
+
+O conector de cartão SD separado (SD_CS/SD_MOSI/SD_MISO/SD_SCK) não foi
+integrado à nossa PCB. O TFT e o touch compartilham MOSI/MISO/SCK; cada um
+possui CS próprio. Ambos devem permanecer desmarcados (CS alto) quando
+inativos. Usar transações SPI e frequência adequada para cada periférico.
+Testar se o SDO do TFT libera MISO quando CS está alto; se não, avaliar
+isolamento do SDO (o display normalmente só necessita escrita).
+
+5. CONFIGURAÇÃO INICIAL SUGERIDA (C/C++ / ADAPTAR À BIBLIOTECA)
+----------------------------------------------------------------------
+#define TFT_MOSI      11
+#define TFT_MISO      13
+#define TFT_SCLK      12
+#define TFT_CS        14
+#define TFT_DC        47
+#define TFT_RST       39
+#define TOUCH_CS      42
+#define BTN_NAV       48
+#define PWR_SW        8
+// TOUCH_IRQ: não definir GPIO até confirmação. Usar polling inicialmente.
+// TFT_BL: não configurar como saída PWM; circuito comandado pela chave.
+
+Exemplo lógico para Arduino: SPI.begin(12, 13, 11); apenas se esse objeto
+SPI estiver livre. Se o driver térmico já usar um host SPI, alocar o outro
+host ou compartilhar o existente somente após verificar os pinos e driver.
+Não reinicializar o barramento interno da câmera inadvertidamente.
+Para ESP-IDF, adaptar para spi_bus_config_t e CS de cada dispositivo.
+Iniciar TFT com frequência conservadora (ex.: 10 MHz) e touch em torno de
+1–2 MHz; ajustar após testes. Valores são sugestões, não medições feitas.
+
+6. BOTÕES E ALIMENTAÇÃO – COMPORTAMENTO DO ESQUEMA
+----------------------------------------------------------------------
+SW1: botão momentâneo, BTN_NAV/GND. Pressionado = LOW; debounce por software
+(ex.: 30–50 ms); navegar uma tela a cada pressão, não a cada loop.
+SW2: chave física do BACKLIGHT (não desliga a Waveshare nem a bateria).
+R3 (10k) puxa PWR_SW para 3V3. SW2 liga PWR_SW ao GND na posição ON.
+Q1 AO3401A canal P: source = 3V3, gate = PWR_SW, drain = BL_SW.
+PWR_SW LOW liga backlight; HIGH desliga. GPIO8 pode ler esse estado.
+R1/R2 = 0 ohm; R4/R5 = 10k pull-up nos CS; C1 = 100 nF e C2 = 10 uF.
+O display recebe 3V3 no projeto: validar se o módulo TFT funciona com essa
+tensão e se a saída 3V3 da Waveshare suporta a carga total (câmera, Wi-Fi,
+TFT, backlight). Não alimentar sinais do ESP32-S3 com 5 V. Usar USB-C e
+carregamento da própria Waveshare; bateria 1S Li-Po protegida compatível,
+com polaridade confirmada, sem segundo carregador em paralelo.
+
+7. ESCOPO DO FIRMWARE – ENTREGA DO BENAFLE
+----------------------------------------------------------------------
+[ ] Preservar a aquisição de quadros térmicos de 80 × 62 (4.960 valores).
+[ ] Manter a interpolação em desenvolvimento para visualização; não
+    confundir pixels interpolados com novas medições do sensor.
+[ ] Testar TFT isolado (cores, texto, rotação 240×320 / 320×240).
+[ ] Mostrar mapa térmico, escala de cores, min/max e leitura de interesse.
+[ ] Integrar touch por polling, calibração e navegação por botão.
+[ ] Testar câmera + TFT + touch + Wi-Fi juntos, sem conflitos SPI/GPIO.
+[ ] Integrar envio dos dados ao SaaS com João Pedro: confirmar contrato
+    da API, unidade Celsius, dimensões 80×62, ordem dos pixels, timestamp
+    e identificador do dispositivo. A API antiga era para matriz 8×8.
+[ ] Se previsto no SaaS, consultar leituras de BPM/SpO2 do outro módulo;
+    não há link elétrico direto entre as duas PCBs nesta entrega.
+[ ] Exibir indicação de leitura indisponível/desatualizada quando necessário.
+[ ] Registrar logs de inicialização, erros, FPS e teste final.
+
+O mapa térmico mede temperatura superficial; não assumir temperatura
+corporal central ou diagnosticar febre sem validação clínica.
+
+8. FONTES E PENDÊNCIAS
+----------------------------------------------------------------------
+- EasyEDA: SYNAPSEA_PCB1_DOUBLE_REVC.epro2, registros PCB/PAD_NET.
+- Waveshare: https://docs.waveshare.com/Thermal_Camera_ESP32_Module
+- Pinout oficial (figura Reserved GPIO):
+  https://docs.waveshare.com/assets/images/Thermal-45-Camera-ESP32-Module-details-inter-81dc327db787cef90a619bd186a10543.webp
+- Fotos e identificação física do TFT 2.4" SPI 240×320 V1.3 do projeto.
+- Pendências: GPIO de SDA, GPIO48/LED onboard, barramento interno do sensor,
+  alimentação 3V3 e montagem real. Não foi possível recuperar o README
+  específico do GitHub anterior; esta tabela substitui a referência antiga
+  para o circuito Rev.C, sem afirmar que o hardware foi testado.

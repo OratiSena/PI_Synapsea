@@ -78,6 +78,7 @@ function temperatureDiagnostics(data, reason) {
 
 router.get("/latest", authenticateToken, async (request, response, next) => {
   try {
+    response.set("Cache-Control", "private, no-store");
     const scope = buildReadingScope(request, "t");
     const rows = await db.query(
       `SELECT ${columns} FROM synapsea.temperature_readings t${appendScopeCondition(scope.sql, validReadingSql)}
@@ -107,26 +108,27 @@ router.get("/history", authenticateToken, async (request, response, next) => {
 
 router.post("/", authenticateDevice("thermal"), async (request, response, next) => {
   const data = request.body || {};
-  const validGrid = isValidTemperatureMatrix(data.grid, 8, 8);
-  if (!validGrid) {
-    temperatureDiagnostics(data, "grid 8x8 invalido");
+  const isAMG8833 = isValidTemperatureMatrix(data.grid, 8, 8);
+  const isMI0802 = isValidTemperatureMatrix(data.grid, 62, 80);
+  if (!isAMG8833 && !isMI0802) {
+    temperatureDiagnostics(data, "grid termico invalido");
     return response.status(400).json({
-      error: "grid deve ser uma matriz 8x8 com temperaturas entre -20 e 120 graus."
+      error: "grid deve ser uma matriz 8x8 ou 62x80 com temperaturas entre -20 e 120 graus."
     });
   }
-  const hasInterpolatedGrid = Array.isArray(data.interpolatedGrid);
+  const hasInterpolatedGrid = data.interpolatedGrid != null;
   const interpolationHeight = Number(data.interpolationHeight)
-    || (hasInterpolatedGrid ? data.interpolatedGrid.length : null);
+    || (Array.isArray(data.interpolatedGrid) ? data.interpolatedGrid.length : null);
   const interpolationWidth = Number(data.interpolationWidth)
-    || (hasInterpolatedGrid && Array.isArray(data.interpolatedGrid[0])
+    || (Array.isArray(data.interpolatedGrid?.[0])
       ? data.interpolatedGrid[0].length
       : null);
   const validInterpolatedGrid = !hasInterpolatedGrid || (
-    Number.isInteger(interpolationWidth)
+    isAMG8833
+    && Number.isInteger(interpolationWidth)
     && Number.isInteger(interpolationHeight)
     && interpolationWidth === 30
     && interpolationHeight === 30
-    && data.interpolatedGrid.length === interpolationHeight
     && isValidTemperatureMatrix(
       data.interpolatedGrid,
       interpolationHeight,
@@ -146,9 +148,9 @@ router.post("/", authenticateDevice("thermal"), async (request, response, next) 
   const validHotspot = Number.isInteger(data.hotspotX)
     && Number.isInteger(data.hotspotY)
     && data.hotspotX >= 0
-    && data.hotspotX < 8
+    && data.hotspotX < data.grid[0].length
     && data.hotspotY >= 0
-    && data.hotspotY < 8;
+    && data.hotspotY < data.grid.length;
   if (!validStats || !validHotspot) {
     temperatureDiagnostics(data, "estatisticas ou hotspot invalidos");
     return response.status(400).json({
@@ -168,6 +170,9 @@ router.post("/", authenticateDevice("thermal"), async (request, response, next) 
     return response.status(400).json({
       error: "maxTemp, minTemp e avgTemp nao correspondem a matriz grid recebida."
     });
+  }
+  if (isMI0802 && data.grid[data.hotspotY][data.hotspotX] !== calculatedMax) {
+    return response.status(400).json({ error: "O hotspot deve apontar para um máximo da matriz nativa." });
   }
 
   try {
@@ -193,7 +198,7 @@ router.post("/", authenticateDevice("thermal"), async (request, response, next) 
         ]
       );
 
-      for (const alert of buildTemperatureAlerts(data)) {
+      for (const alert of (isMI0802 ? [] : buildTemperatureAlerts(data))) {
         await query(
           `INSERT INTO synapsea.alerts (
             id, patient_id, device_id, group_id, title, description, type, is_read, timestamp
@@ -210,6 +215,10 @@ router.post("/", authenticateDevice("thermal"), async (request, response, next) 
         [request.device.id, request.device.assignmentId]
       );
     });
+    if (request.get("Prefer") === "return=minimal") {
+      response.set("Preference-Applied", "return=minimal").status(201).end();
+      return;
+    }
     const rows = await db.query(
       `SELECT ${columns} FROM synapsea.temperature_readings t WHERE t.id = ?`,
       [id]
