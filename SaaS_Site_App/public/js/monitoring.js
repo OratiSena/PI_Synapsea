@@ -2,34 +2,60 @@
   "use strict";
 
   const unavailable = Symbol("temperature unavailable");
-  const frameInterval = 400;
+  const frameInterval = 1000;
   const retryInterval = 3000;
+  const onlineAge = 10_000;
+  const offlineAge = 30_000;
+  const connectionLabels = {
+    waiting: ["Aguardando leitura", "info"],
+    online: ["Equipamento online", "success"],
+    unstable: ["Conexão instável", "warning"],
+    offline: ["Equipamento offline", "danger"],
+    unavailable: ["Conexão com o site indisponível", "warning"]
+  };
   let lastReading = null;
+  let devices = [];
+  let connection = "waiting";
+  let recoveryFrame = null;
+  let apiAvailable = true;
 
-  function hasStaleTimestamp(timestamp) {
-    const capturedAt = Date.parse(timestamp);
-    return !Number.isFinite(capturedAt) ||
-      Date.now() - capturedAt > Math.max(15000, API_CONFIG.refreshInterval * 3);
+  function readingConnection(timestamp) {
+    const stamp = Date.parse(timestamp);
+    if (!Number.isFinite(stamp)) return "waiting";
+    const age = Date.now() - stamp;
+    if (age > offlineAge) return "offline";
+    if (age > onlineAge) return "unstable";
+    return "online";
   }
 
-  function renderConnection(available = true) {
+  function updateConnection(newFrame) {
+    const observed = readingConnection(lastReading?.createdAt ?? lastReading?.timestamp);
+    if (observed !== "online" || !["unstable", "offline"].includes(connection)) {
+      connection = observed;
+      recoveryFrame = null;
+    } else if (newFrame) {
+      const frame = lastReading.id ?? lastReading.timestamp;
+      if (recoveryFrame && recoveryFrame !== frame) {
+        connection = "online";
+        recoveryFrame = null;
+      } else {
+        connection = "unstable";
+        recoveryFrame = frame;
+      }
+    }
+  }
+
+  function renderConnection() {
     const timestamp = lastReading?.timestamp;
     const hasTimestamp = Number.isFinite(Date.parse(timestamp));
     const badge = document.getElementById("thermal-connection");
-    let label = "Aguardando leitura";
-    let color = "info";
-    if (!available) {
-      label = "Conexão com o site indisponível";
-      color = "warning";
-    } else if (hasTimestamp) {
-      const stale = hasStaleTimestamp(timestamp);
-      label = stale ? "Equipamento offline" : "Equipamento online";
-      color = stale ? "warning" : "success";
-    }
+    const [label, color] = connectionLabels[apiAvailable ? connection : "unavailable"];
     badge.className = `badge badge-${color}`;
     if (badge.textContent !== label) setText("thermal-connection", label);
     document.getElementById("heatmap-time").dateTime = hasTimestamp ? timestamp : "";
-    setText("heatmap-time", hasTimestamp ? `Última leitura: ${formatDateTime(timestamp)}` : "Nenhuma leitura disponível");
+    setText("heatmap-time", hasTimestamp
+      ? `Última leitura: ${formatDateTime(timestamp)} · ${formatRelativeTime(timestamp)}`
+      : "Nenhuma leitura disponível");
   }
 
   function renderTemperature(data) {
@@ -50,15 +76,17 @@
       showEmptyState(container, "Nenhum dispositivo térmico foi informado pela API.");
       return;
     }
-    const status = device.status === "connected" && (!device.lastSync || hasStaleTimestamp(device.lastSync))
-      ? "offline" : device.status;
+    const state = !apiAvailable ? "unavailable"
+      : device.id === reading?.deviceId ? connection : readingConnection(device.lastSync);
+    const [label, color] = connectionLabels[state];
+    const lastSync = device.id === reading?.deviceId ? reading.createdAt ?? reading.timestamp : device.lastSync;
     container.innerHTML = `
       <div class="compact-item">
         <div class="compact-item-main">
           <strong>${escapeHtml(device.name || "Dispositivo térmico")}</strong>
-          <span>${escapeHtml(formatRelativeTime(device.lastSync))}</span>
+          <span>${escapeHtml(formatRelativeTime(lastSync))}</span>
         </div>
-        <span class="badge badge-${getStatusColor(status)}">${escapeHtml(getDeviceStatusLabel(status))}</span>
+        <span class="badge badge-${color}">${escapeHtml(label)}</span>
       </div>`;
   }
 
@@ -70,14 +98,25 @@
       const temperature = await getLatestTemperature("", unavailable);
       if (temperature === unavailable) {
         interval = retryInterval;
-        renderConnection(false);
+        apiAvailable = false;
+        updateConnection(false);
+        renderConnection();
+        renderSensorDevice(devices, lastReading);
         return;
       }
-      if (temperature !== lastReading && (!temperature?.id || temperature.id !== lastReading?.id)) {
+      apiAvailable = true;
+      const newFrame = temperature !== lastReading && (!temperature?.id || temperature.id !== lastReading?.id);
+      if (newFrame) {
+        if (temperature?.deviceId !== lastReading?.deviceId) {
+          connection = "waiting";
+          recoveryFrame = null;
+        }
         lastReading = temperature;
         renderTemperature(lastReading);
       }
+      updateConnection(newFrame);
       renderConnection();
+      renderSensorDevice(devices, lastReading);
     } finally {
       window.setTimeout(loadMonitoring, Math.max(100, interval - (performance.now() - started)));
     }
@@ -86,8 +125,9 @@
   async function loadSensorDevice() {
     try {
       if (document.hidden) return;
-      const devices = await getDevices();
-      renderSensorDevice(Array.isArray(devices) ? devices : [], lastReading);
+      const response = await getDevices();
+      if (Array.isArray(response) && apiAvailable) devices = response;
+      renderSensorDevice(devices, lastReading);
     } finally {
       window.setTimeout(loadSensorDevice, API_CONFIG.refreshInterval);
     }
