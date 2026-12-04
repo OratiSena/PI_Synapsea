@@ -380,6 +380,19 @@ button:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 4p
 
 .home-plan-contact:hover { background: #174432; }
 
+.home-subscriptions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-subscriptions .home-plan { min-height: 0; }
+.home-subscriptions .home-plan-price { margin-top: 16px; }
+.home-subscriptions .home-plan-payment { margin-bottom: 24px; }
+.home-subscriptions .home-plan-contact { width: min(100%, 240px); }
+
+.home-subscriptions-note {
+  max-width: 75ch;
+  margin: 22px 0 0;
+  color: var(--home-muted);
+  line-height: 1.55;
+}
+
 @media (max-width: 1060px) {
   .home-plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
