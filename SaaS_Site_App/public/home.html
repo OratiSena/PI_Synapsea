@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Conheça o oxímetro e as placas do Synapsea, projeto educacional de monitoramento cardíaco e térmico.">
+  <meta name="theme-color" content="#050914">
+  <title>Synapsea | Monitoramento cardíaco e térmico</title>
+  <link rel="canonical" href="https://synapsea-rho.vercel.app/">
+  <link rel="stylesheet" href="/css/home.css">
+  <script defer src="/js/home.js"></script>
+</head>
+<body class="home">
+  <canvas class="home-ecg" aria-hidden="true"></canvas>
+  <header class="home-header">
+    <h1 class="home-brand"><span aria-hidden="true">S</span>Synapsea</h1>
+    <nav class="home-auth" aria-label="Acesso à conta">
+      <a href="/login.html">Sign in</a>
+      <a class="home-register" href="/register.html">Sign up</a>
+    </nav>
+  </header>
+
+  <main class="home-main">
+    <section class="showcase" aria-label="Equipamentos do Synapsea">
+      <div class="showcase-slides">
+        <article class="showcase-slide is-current" data-duration="8000">
+          <div class="showcase-copy">
+            <h2>Oxímetro</h2>
+            <p>Monitora os batimentos cardíacos e a saturação de oxigênio no sangue (SpO₂).</p>
+          </div>
+          <div class="showcase-art">
+            <img class="showcase-photo" src="/media/home/oximetro.webp" width="1254" height="1254" fetchpriority="high" alt="Oxímetro Synapsea com acabamento branco e preto">
+          </div>
+        </article>
+
+        <article class="showcase-slide" data-duration="8000" aria-hidden="true">
+          <div class="showcase-copy">
+            <h2>PCB do sensor<br>cardíaco</h2>
+            <p>Processa os sinais do sensor óptico e envia as leituras de batimentos e SpO₂ ao painel.</p>
+          </div>
+          <div class="showcase-art">
+            <img class="showcase-photo" src="/media/home/pcb-cardiaca.webp" width="1254" height="1254" alt="Placa verde do sensor cardíaco do Synapsea">
+          </div>
+        </article>
+
+        <article class="showcase-slide" data-duration="8000" aria-hidden="true">
+          <div class="showcase-copy">
+            <h2>PCB do sensor<br>térmico</h2>
+            <p>Capta a temperatura superficial e envia as leituras usadas para montar o mapa térmico.</p>
+          </div>
+          <div class="showcase-art">
+            <img class="showcase-photo" src="/media/home/pcb-termica.webp" width="1086" height="1448" alt="Placa azul do sensor térmico do Synapsea com visor">
+          </div>
+        </article>
+
+        <article class="showcase-slide" data-duration="20300" aria-hidden="true">
+          <div class="showcase-copy">
+            <h2>PCBs utilizadas</h2>
+            <p>Visão das placas utilizadas</p>
+          </div>
+          <div class="showcase-art showcase-art-video">
+            <img class="showcase-photo showcase-poster" src="/media/home/pcbs-360.webp" width="960" height="800" alt="As duas placas do Synapsea sobre uma base circular">
+            <video class="showcase-orbit" data-src="/media/home/pcbs-360.mp4" muted playsinline preload="none" aria-hidden="true"></video>
+          </div>
+        </article>
+      </div>
+
+      <div class="showcase-controls" hidden>
+        <div class="showcase-progress" aria-hidden="true">
+          <span class="is-current"></span><span></span><span></span><span></span>
+        </div>
+        <button class="showcase-play" type="button" aria-label="Pausar apresentação" title="Pausar apresentação"><span aria-hidden="true"></span></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

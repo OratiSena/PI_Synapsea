@@ -9,7 +9,7 @@ interface DevicesPanelProps {
 }
 
 const deviceIcons: Record<string, React.ComponentType<{ className: string }>> = {
-  amg8833: Thermometer,
+  'waveshare-80x62': Thermometer,
   max30102: Activity,
   esp32: Cpu,
   system: Zap,

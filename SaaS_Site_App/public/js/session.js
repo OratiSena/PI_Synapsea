@@ -11,16 +11,39 @@
     localStorage.setItem(USER_KEY, JSON.stringify(user));
   }
   function getToken() { return localStorage.getItem(TOKEN_KEY); }
+  function endSession(destination = loginUrl()) {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    window.location.replace(destination);
+  }
   function getCurrentUser() {
     try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); }
     catch (_error) { return null; }
   }
   function isAuthenticated() { return Boolean(getToken() && getCurrentUser()); }
-  function isAdmin() { return getCurrentUser()?.role === "admin"; }
-  function logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    window.location.href = loginUrl();
+  function isAdminRole(role) { return role === "admin" || role === "system_admin"; }
+  function isAdmin() { return isAdminRole(getCurrentUser()?.role); }
+  function roleLabel(role) {
+    if (role === "system_admin") return "Administrador do sistema";
+    if (role === "admin") return "Administrador da organização";
+    if (role === "professor") return "Professor";
+    return role === "aluno" ? "Aluno" : "Usuário";
+  }
+  async function logout() {
+    const token = getToken();
+    try {
+      if (token) {
+        const response = await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!response.ok && response.status !== 401) throw new Error("Falha ao sair");
+      }
+    } catch (_error) {
+      window.alert("Nao foi possivel encerrar a sessao. Tente novamente.");
+      return;
+    }
+    endSession("/");
   }
   function requireAuth() {
     if (isAuthenticated()) return true;
@@ -42,11 +65,7 @@
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
     });
-    if (response.status === 401 && getToken()) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
-      window.location.replace(loginUrl());
-    }
+    if (response.status === 401 && token && getToken() === token) endSession();
     return response;
   }
   function applyPermissions() {
@@ -59,8 +78,8 @@
   }
 
   window.SynapseaSession = {
-    saveSession, getToken, getCurrentUser, isAuthenticated, isAdmin,
-    logout, requireAuth, requireAdmin, authFetch, applyPermissions
+    saveSession, getToken, getCurrentUser, isAuthenticated, isAdmin, isAdminRole, roleLabel,
+    logout, endSession, requireAuth, requireAdmin, authFetch, applyPermissions
   };
   Object.assign(window, window.SynapseaSession);
   if (document.body?.dataset.authRequired !== "false") requireAuth();

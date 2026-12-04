@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dúvidas | Synapsea</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/questions.css">
+</head>
+<body data-page="questions" data-title="Dúvidas">
+  <div class="app-shell"><main class="page-main"><div class="page-content">
+    <section class="page-heading">
+      <div><h1>Dúvidas</h1><p id="questions-intro"></p></div>
+    </section>
+    <section class="card" id="question-compose" hidden aria-labelledby="question-compose-title">
+      <div class="card-header"><h2 id="question-compose-title">Nova dúvida</h2></div>
+      <div class="card-body">
+        <p id="question-context-note" class="question-muted" role="status"></p>
+        <form id="question-form" class="question-form" hidden>
+          <p class="question-muted">Destinatário: <strong id="question-destination"></strong></p>
+          <div class="field">
+            <label id="question-context-label" for="question-context">Organização, turma ou grupo</label>
+            <select class="input" id="question-context" required></select>
+          </div>
+          <div class="field">
+            <label for="question-text">Sua dúvida</label>
+            <textarea class="input" id="question-text" rows="4" maxlength="2000" required></textarea>
+          </div>
+          <div class="question-actions"><button type="submit" class="btn btn-primary">Enviar dúvida</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="question-list-title">
+      <div class="card-header question-list-header">
+        <div><h2 id="question-list-title">Conversas</h2></div>
+        <button class="btn btn-sm" id="question-refresh" type="button">Atualizar</button>
+      </div>
+      <div class="card-body">
+        <div class="question-actions question-filters" role="group" aria-label="Filtrar conversas">
+          <button class="btn btn-sm" type="button" data-question-filter="questions" aria-pressed="true">Dúvidas</button>
+          <button class="btn btn-sm" type="button" data-question-filter="answers" aria-pressed="false">Respostas</button>
+          <button class="btn btn-sm" type="button" data-question-filter="history" aria-pressed="false">Histórico</button>
+        </div>
+        <div id="question-list" class="question-list"></div>
+        <p id="question-list-status" class="question-muted" role="status">Carregando conversas…</p>
+        <button class="btn btn-sm" id="question-more" type="button" hidden>Carregar mais</button>
+      </div>
+    </section>
+    <section class="card" id="question-detail" aria-labelledby="question-detail-title" hidden></section>
+  </div></main></div>
+  <script src="../js/session.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/data.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/questions.js"></script>
+</body>
+</html>

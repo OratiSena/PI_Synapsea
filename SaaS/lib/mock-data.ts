@@ -55,18 +55,12 @@ export const generateMockTemperature = (): TemperatureData => {
 // Mock data para Dispositivos
 export const generateMockDevices = (): Device[] => [
   {
-    id: 'amg8833',
-    name: 'AMG8833',
+    id: 'waveshare-80x62',
+    name: 'Waveshare 80×62',
     type: 'sensor',
-    model: 'Array Térmico IR 8x8',
+    model: 'Waveshare 80×62',
     status: 'connected',
     lastSync: Date.now(),
-    metadata: {
-      range: '-20°C a 80°C',
-      precision: '±2.5°C',
-      interface: 'I2C',
-      address: '0x68',
-    },
   },
   {
     id: 'max30102',

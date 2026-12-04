@@ -1,4 +1,5 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("node:path").join(__dirname, ".env") });
+require("./utils/session-token").sessionOptions();
 
 const cors = require("cors");
 const express = require("express");
@@ -13,6 +14,12 @@ const systemRoutes = require("./routes/system.routes");
 const settingsRoutes = require("./routes/settings.routes");
 const authRoutes = require("./routes/auth.routes");
 const insightsRoutes = require("./routes/insights.routes");
+const analysisRoutes = require("./routes/analysis.routes");
+const classesRoutes = require("./routes/classes.routes");
+const organizationsRoutes = require("./routes/organizations.routes");
+const joinRequestsRoutes = require("./routes/join-requests.routes");
+const enrollmentsRoutes = require("./routes/enrollments.routes");
+const questionsRoutes = require("./routes/questions.routes");
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
@@ -22,34 +29,20 @@ const configuredOrigins = String(process.env.FRONTEND_URL || "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
-const fixedOrigins = new Set([
-  "http://localhost:3001",
-  "http://127.0.0.1:3001",
-  "https://pupil-renderer-defile.ngrok-free.dev",
-  ...configuredOrigins
-]);
-
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin) return callback(null, true);
-    try {
-      const hostname = new URL(origin).hostname;
-      const isNgrok = hostname.endsWith(".ngrok-free.dev")
-        || hostname.endsWith(".ngrok-free.app");
-      return callback(null, fixedOrigins.has(origin) || isNgrok);
-    } catch (_error) {
-      return callback(null, false);
-    }
-  }
-}));
+app.use(cors({ origin: configuredOrigins }));
 app.use(express.json({ limit: "1mb" }));
+app.use("/api", (_request, response, next) => {
+  response.set("Cache-Control", "no-store");
+  next();
+});
 
 app.get("/api", (_request, response) => {
   response.json({
     data: {
       name: "Synapsea API",
       version: "1.0.0",
-      database: "MySQL",
+      database: "PostgreSQL",
+      demoMode: process.env.DEMO_MODE === "true",
       message: "API preparada para receber dados reais do circuito Synapsea."
     }
   });
@@ -65,7 +58,14 @@ app.use("/api/system", systemRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/insights", insightsRoutes);
+app.use("/api/analysis", analysisRoutes);
+app.use("/api/classes", classesRoutes);
+app.use("/api/organizations", organizationsRoutes);
+app.use("/api/join-requests", joinRequestsRoutes);
+app.use("/api/enrollments", enrollmentsRoutes);
+app.use("/api/questions", questionsRoutes);
 
+app.get("/", (_request, response) => response.sendFile("home.html", { root: publicDirectory }));
 app.use(express.static(publicDirectory));
 
 app.use((_request, response) => {
@@ -73,17 +73,20 @@ app.use((_request, response) => {
 });
 
 app.use((error, _request, response, _next) => {
-  console.error(error);
-  const duplicateEntry = error?.code === "ER_DUP_ENTRY";
-  response.status(error.status || (duplicateEntry ? 409 : 500)).json({
+  console.error("Falha na API:", error?.code || error?.name);
+  const duplicateEntry = error?.code === "23505";
+  const invalidInput = ["22P02", "22001", "22003", "23503", "23514"].includes(error?.code);
+  response.status(error.status || (duplicateEntry ? 409 : invalidInput ? 400 : 500)).json({
     error: duplicateEntry
       ? "Ja existe um registro com um valor unico informado."
-      : "Nao foi possivel processar a solicitacao.",
-    detail: process.env.NODE_ENV === "development" ? error.message : undefined
+      : invalidInput ? "Dados invalidos para esta operacao." : "Nao foi possivel processar a solicitacao."
   });
 });
 
-app.listen(port, () => {
-  console.log(`Synapsea disponivel em http://localhost:${port}`);
-  console.log(`Synapsea API disponivel em http://localhost:${port}/api`);
-});
+if (require.main === module) {
+  app.listen(port, "127.0.0.1", () => {
+    console.log(`Synapsea disponivel em http://127.0.0.1:${port}`);
+  });
+}
+
+module.exports = app;

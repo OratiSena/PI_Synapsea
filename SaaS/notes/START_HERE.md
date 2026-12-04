@@ -56,7 +56,7 @@ http://localhost:3000
 - Sidebar com menu
 
 ### Monitoramento Térmico (`/monitoring`)
-- **Heatmap 8x8** do sensor AMG8833
+- **Heatmap** do sensor Waveshare 80×62
 - **Escala térmica** interativa
 - **3 cards** com estatísticas
 - **Painel de dispositivos**

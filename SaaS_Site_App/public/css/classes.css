@@ -1,0 +1,148 @@
+.class-summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding-block: 16px;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.class-summary h2,
+.class-summary h3,
+.class-summary h4 {
+  margin: 0;
+}
+
+.class-summary::-webkit-details-marker {
+  display: none;
+}
+
+.class-summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.class-chevron {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details[open] > .class-summary .class-chevron {
+  transform: rotate(45deg);
+}
+
+.organization-summary h2 {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 1.08rem;
+}
+
+.organization-count {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.organization-body {
+  display: grid;
+  gap: 14px;
+}
+
+.class-entry {
+  position: relative;
+}
+
+.class-entry-manageable > details > .class-summary {
+  padding-inline-end: 68px;
+}
+
+.group-entry + .group-entry {
+  margin-block-start: 10px;
+}
+
+.class-delete {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: #fca5a5;
+}
+
+.class-delete:hover {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: currentColor;
+}
+
+.class-entry > .class-delete {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 16px;
+}
+
+.group-pcbs,
+.pcb-slot {
+  display: grid;
+  gap: 10px;
+}
+
+.pcb-slot {
+  padding: 14px;
+  align-content: start;
+}
+
+.pcb-slot p {
+  margin: 0;
+}
+
+.pcb-slot summary {
+  cursor: pointer;
+}
+
+.pcb-credential {
+  width: min(540px, calc(100% - 32px));
+  margin: auto;
+  color: var(--text);
+}
+
+.pcb-credential::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.join-pending {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  color: #fff;
+  background: #b91c1c;
+  font-weight: 700;
+}
+
+.join-directory-entry,
+.join-request {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.join-directory-entry > summary {
+  cursor: pointer;
+}
+
+.students-panel { margin-bottom: 12px; }
+.students-panel summary { cursor: pointer; font-weight: 700; }
+.students-panel li { margin-block: 8px; }
+.students-panel li span { margin-inline-end: 8px; }
+.academic-action { margin-bottom: 10px; }
+.academic-action summary { cursor: pointer; font-weight: 700; }
+.academic-action form,
+#create-organization-card .field + .field { margin-top: 10px; }

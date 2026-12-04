@@ -10,18 +10,18 @@ interface SensorInfoProps {
 export function SensorInfo({ device }: SensorInfoProps) {
   const infoItems = [
     { label: 'Modelo', value: device.model },
-    { label: 'Tipo', value: device.metadata?.['Tipo'] || 'Array Térmico IR 8x8' },
+    { label: 'Tipo', value: device.metadata?.['Tipo'] || 'Sensor térmico' },
     {
       label: 'Faixa de Medição',
-      value: device.metadata?.['range'] || '-20°C a 80°C',
+      value: device.metadata?.['range'],
     },
-    { label: 'Precisão', value: device.metadata?.['precision'] || '±2.5°C' },
-    { label: 'Interface', value: device.metadata?.['interface'] || 'I2C' },
+    { label: 'Precisão', value: device.metadata?.['precision'] },
+    { label: 'Interface', value: device.metadata?.['interface'] },
     {
       label: 'Endereço I2C',
-      value: device.metadata?.['address'] || '0x68',
+      value: device.metadata?.['address'],
     },
-  ];
+  ].filter((item) => item.value != null);
 
   return (
     <Card className="p-6 space-y-4">

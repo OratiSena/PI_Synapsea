@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha conta | Synapsea</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/profile.css">
+</head>
+<body data-page="profile" data-title="Minha conta">
+  <div class="app-shell"><main class="page-main"><div class="page-content profile-page">
+    <div class="page-heading"><div><h1>Minha conta</h1><p>Gerencie seu perfil e a segurança do seu acesso.</p></div></div>
+    <div class="profile-grid">
+      <section class="card" aria-labelledby="profile-heading">
+        <div class="card-header"><div><h2 id="profile-heading">Dados do perfil</h2><p id="profile-role"></p></div></div>
+        <form class="card-body profile-form" id="profile-form">
+          <fieldset disabled id="profile-fields">
+            <div class="profile-photo-row">
+              <span class="avatar profile-preview" id="profile-preview" aria-hidden="true"></span>
+              <div>
+                <label for="profile-photo">Foto de perfil</label>
+                <input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+                <button class="btn btn-sm" type="button" id="profile-remove-photo" hidden>Remover foto</button>
+              </div>
+            </div>
+            <div class="field"><label for="profile-name">Nome completo</label><input id="profile-name" class="input" autocomplete="name" maxlength="120" required></div>
+            <div class="field"><label for="profile-email">E-mail de acesso</label><input type="email" id="profile-email" class="input" autocomplete="email" readonly></div>
+            <div class="profile-fields-row">
+              <div class="field"><label for="profile-birth">Data de nascimento</label><input type="date" id="profile-birth" class="input" autocomplete="bday" min="1900-01-01"></div>
+              <div class="field"><label for="profile-phone">Celular</label><input type="tel" id="profile-phone" class="input" autocomplete="tel" maxlength="30" placeholder="(11) 91234-5678"></div>
+            </div>
+            <button class="btn btn-primary" type="submit">Salvar perfil</button>
+          </fieldset>
+          <p class="profile-message" id="profile-message" role="status"></p>
+        </form>
+      </section>
+      <div class="profile-side">
+        <section class="card" aria-labelledby="security-heading">
+          <div class="card-header"><div><h2 id="security-heading">Alterar senha</h2><p>Depois da troca, entre novamente com a nova senha.</p></div></div>
+          <form class="card-body profile-form" id="profile-password-form">
+            <div class="field"><label for="current-password">Senha atual</label><input type="password" id="current-password" class="input" autocomplete="current-password" required></div>
+            <div class="field"><label for="new-password">Nova senha</label><input type="password" id="new-password" class="input" autocomplete="new-password" minlength="6" required aria-describedby="password-hint"><small id="password-hint">Use pelo menos 6 caracteres.</small></div>
+            <div class="field"><label for="confirm-password">Confirmar nova senha</label><input type="password" id="confirm-password" class="input" autocomplete="new-password" required></div>
+            <button class="btn" type="submit">Alterar senha</button>
+            <p class="profile-message" id="password-message" role="status"></p>
+          </form>
+        </section>
+        <section class="card profile-danger" aria-labelledby="deletion-heading">
+          <div class="card-header"><div><h2 id="deletion-heading">Excluir conta</h2><p>Exclua seu acesso, os vínculos da sua conta e as medições do seu perfil pessoal.</p></div></div>
+          <div class="card-body"><button class="btn profile-delete" type="button" id="open-account-deletion">Excluir minha conta</button></div>
+        </section>
+      </div>
+    </div>
+    <dialog class="profile-dialog" id="account-deletion" aria-labelledby="deletion-title">
+      <form class="profile-form" id="delete-account-form">
+        <h2 id="deletion-title">Excluir sua conta?</h2>
+        <p>Esta ação é permanente. Confirme com sua senha atual.</p>
+        <div class="field"><label for="delete-password">Senha atual</label><input type="password" class="input" id="delete-password" autocomplete="current-password" required></div>
+        <p class="profile-message" id="delete-message" role="status"></p>
+        <div class="profile-dialog-actions">
+          <button class="btn" id="cancel-account-deletion" type="button" autofocus>Cancelar</button>
+          <button class="btn profile-delete" type="submit">Excluir definitivamente</button>
+        </div>
+      </form>
+    </dialog>
+  </div></main></div>
+  <script src="../js/session.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/data.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/profile.js"></script>
+</body>
+</html>

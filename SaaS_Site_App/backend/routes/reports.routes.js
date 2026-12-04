@@ -1,17 +1,19 @@
 const express = require("express");
 const db = require("../db");
-const { authenticateToken } = require("../middleware/auth.middleware");
-const { canUsePatient } = require("../utils/access");
+const { authenticateToken, requireOperationalRole } = require("../middleware/auth.middleware");
+const { canUsePatient, isUuid, patientVisibility } = require("../utils/access");
 const { generateEducationalInsights } = require("../services/insight.service");
 
 const router = express.Router();
 const columns = `
-  r.id, r.patient_id AS patientId, r.title, r.type, r.content,
-  r.created_at AS createdAt, p.name AS patientName`;
+  r.id, r.patient_id AS "patientId", r.title, r.type, r.content,
+  r.created_at AS "createdAt", p.name AS "patientName"`;
+const reportsFrom = `FROM synapsea.reports r
+  LEFT JOIN synapsea.patients p ON p.id = r.patient_id`;
 
 async function getPatient(patientId) {
   const rows = await db.query(
-    "SELECT id, user_id AS userId, name FROM patients WHERE id = ?",
+    "SELECT id, user_id AS \"userId\", name FROM synapsea.patients WHERE id = ? AND archived_at IS NULL",
     [patientId]
   );
   return rows[0] || null;
@@ -19,21 +21,16 @@ async function getPatient(patientId) {
 
 router.get("/", authenticateToken, async (request, response, next) => {
   try {
-    const conditions = [];
-    const params = [];
-    if (request.user.role !== "admin") {
-      conditions.push("p.user_id = ?");
-      params.push(request.user.id);
-    }
+    const visibility = patientVisibility(request.user, "p");
+    const conditions = [visibility.sql];
+    const params = [...visibility.params];
     if (request.query.patientId) {
       conditions.push("r.patient_id = ?");
       params.push(request.query.patientId);
     }
-    const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = await db.query(
-      `SELECT ${columns} FROM reports r
-       LEFT JOIN patients p ON p.id = r.patient_id
-       ${where} ORDER BY r.created_at DESC`,
+      `SELECT ${columns} ${reportsFrom}
+       WHERE ${conditions.join(" AND ")} ORDER BY r.created_at DESC`,
       params
     );
     response.json({ data: rows });
@@ -42,7 +39,24 @@ router.get("/", authenticateToken, async (request, response, next) => {
   }
 });
 
-router.post("/generate", authenticateToken, async (request, response, next) => {
+router.get("/:id/pdf", authenticateToken, async (request, response, next) => {
+  const { id } = request.params;
+  if (!isUuid(id)) return response.status(400).json({ error: "Relatório inválido." });
+  const visibility = patientVisibility(request.user, "p");
+  try {
+    const [report] = await db.query(
+      `SELECT ${columns} ${reportsFrom} WHERE r.id = ? AND ${visibility.sql}`,
+      [id, ...visibility.params]
+    );
+    if (!report) return response.status(404).json({ error: "Relatório não encontrado." });
+    const { reportPdf } = require("../services/report-pdf.service");
+    const pdf = await reportPdf(report);
+    response.set("Cache-Control", "private, no-store");
+    response.attachment(`synapsea-relatorio-${id}.pdf`).send(pdf);
+  } catch (error) { next(error); }
+});
+
+router.post("/generate", authenticateToken, requireOperationalRole, async (request, response, next) => {
   const patientId = request.body?.patientId;
   const period = request.body?.period || "last_24h";
   if (!patientId) return response.status(400).json({ error: "patientId e obrigatorio." });
@@ -55,31 +69,31 @@ router.post("/generate", authenticateToken, async (request, response, next) => {
     const hours = period === "last_7d" ? 168 : period === "last_30d" ? 720 : 24;
     const [metricsRows, thermalMetrics, latestVitals, latestTemperature, alertRows] = await Promise.all([
       db.query(
-        `SELECT AVG(bpm) AS avgBpm, AVG(spo2) AS avgSpo2,
-         AVG(temperature) AS avgTemperature, MAX(temperature) AS maxTemperature
-         FROM vital_signs
-         WHERE patient_id = ? AND timestamp >= DATE_SUB(NOW(), INTERVAL ${hours} HOUR)`,
+        `SELECT AVG(bpm) AS "avgBpm", AVG(spo2) AS "avgSpo2",
+         AVG(temperature) AS "avgTemperature", MAX(temperature) AS "maxTemperature"
+         FROM synapsea.vital_signs
+         WHERE patient_id = ? AND timestamp >= CURRENT_TIMESTAMP - (${hours} * INTERVAL '1 hour')`,
         [patientId]
       ),
       db.query(
-        `SELECT MAX(max_temp) AS maxTemperature
-         FROM temperature_readings
-         WHERE patient_id = ? AND timestamp >= DATE_SUB(NOW(), INTERVAL ${hours} HOUR)`,
+        `SELECT MAX(max_temp) AS "maxTemperature"
+         FROM synapsea.temperature_readings
+         WHERE patient_id = ? AND timestamp >= CURRENT_TIMESTAMP - (${hours} * INTERVAL '1 hour')`,
         [patientId]
       ),
       db.query(
-        `SELECT bpm, spo2, temperature, stress_index AS stressIndex
-         FROM vital_signs WHERE patient_id = ? ORDER BY timestamp DESC LIMIT 1`,
+        `SELECT bpm, spo2, temperature, stress_index AS "stressIndex"
+         FROM synapsea.vital_signs WHERE patient_id = ? ORDER BY timestamp DESC LIMIT 1`,
         [patientId]
       ),
       db.query(
-        `SELECT max_temp AS maxTemp FROM temperature_readings
+        `SELECT max_temp AS "maxTemp" FROM synapsea.temperature_readings
          WHERE patient_id = ? ORDER BY timestamp DESC LIMIT 1`,
         [patientId]
       ),
       db.query(
-        `SELECT id FROM alerts
-         WHERE patient_id = ? AND timestamp >= DATE_SUB(NOW(), INTERVAL ${hours} HOUR)`,
+        `SELECT id FROM synapsea.alerts
+         WHERE patient_id = ? AND timestamp >= CURRENT_TIMESTAMP - (${hours} * INTERVAL '1 hour')`,
         [patientId]
       )
     ]);
@@ -111,10 +125,10 @@ router.post("/generate", authenticateToken, async (request, response, next) => {
       ],
       disclaimer: "Este relatorio e educacional e nao substitui avaliacao medica profissional."
     };
-    const idRows = await db.query("SELECT UUID() AS id");
+    const idRows = await db.query("SELECT gen_random_uuid() AS id");
     const id = idRows[0].id;
     await db.query(
-      `INSERT INTO reports (id, patient_id, title, type, content)
+      `INSERT INTO synapsea.reports (id, patient_id, title, type, content)
        VALUES (?, ?, ?, ?, ?)`,
       [
         id, patientId, `Relatorio educacional - ${patient.name}`,
@@ -122,8 +136,8 @@ router.post("/generate", authenticateToken, async (request, response, next) => {
       ]
     );
     const rows = await db.query(
-      `SELECT ${columns} FROM reports r
-       LEFT JOIN patients p ON p.id = r.patient_id WHERE r.id = ?`,
+      `SELECT ${columns} FROM synapsea.reports r
+       LEFT JOIN synapsea.patients p ON p.id = r.patient_id WHERE r.id = ?`,
       [id]
     );
     response.status(201).json({ data: rows[0] });
@@ -132,7 +146,7 @@ router.post("/generate", authenticateToken, async (request, response, next) => {
   }
 });
 
-router.post("/", authenticateToken, async (request, response, next) => {
+router.post("/", authenticateToken, requireOperationalRole, async (request, response, next) => {
   const { patientId, title, type, content = {} } = request.body || {};
   if (!patientId || !title || !type) {
     return response.status(400).json({ error: "Paciente, titulo e tipo sao obrigatorios." });
@@ -142,20 +156,20 @@ router.post("/", authenticateToken, async (request, response, next) => {
     if (!patient || !canUsePatient(request.user, patient)) {
       return response.status(403).json({ error: "Paciente fora do seu escopo de acesso." });
     }
-    const idRows = await db.query("SELECT UUID() AS id");
+    const idRows = await db.query("SELECT gen_random_uuid() AS id");
     const id = idRows[0].id;
     const educationalContent = {
       ...content,
       disclaimer: "Relatorio educacional. Nao substitui avaliacao medica profissional."
     };
     await db.query(
-      `INSERT INTO reports (id, patient_id, title, type, content)
+      `INSERT INTO synapsea.reports (id, patient_id, title, type, content)
        VALUES (?, ?, ?, ?, ?)`,
       [id, patientId, title, type, JSON.stringify(educationalContent)]
     );
     const rows = await db.query(
-      `SELECT ${columns} FROM reports r
-       LEFT JOIN patients p ON p.id = r.patient_id WHERE r.id = ?`,
+      `SELECT ${columns} FROM synapsea.reports r
+       LEFT JOIN synapsea.patients p ON p.id = r.patient_id WHERE r.id = ?`,
       [id]
     );
     response.status(201).json({ data: rows[0] });

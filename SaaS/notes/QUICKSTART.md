@@ -59,7 +59,7 @@ Pronto! 🎉 Você deve ver a dashboard com:
 - Sidebar com menu
 
 ### Monitoramento Térmico (`/monitoring`)
-- Heatmap 8x8 do sensor AMG8833
+- Heatmap do sensor Waveshare 80×62
 - Escala de temperatura interativa
 - Painel de dispositivos conectados
 - Informações técnicas do sensor

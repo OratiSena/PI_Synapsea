@@ -1,7 +1,9 @@
 const express = require("express");
+const { randomUUID } = require("node:crypto");
 const db = require("../db");
-const { optionalAuthenticate } = require("../middleware/auth.middleware");
-const { toMysqlDateTime } = require("../utils/date");
+const { authenticateDevice } = require("../middleware/device.middleware");
+const { authenticateToken } = require("../middleware/auth.middleware");
+const { toDateTime } = require("../utils/date");
 const { buildReadingScope } = require("../utils/access");
 const { buildTemperatureAlerts } = require("../services/insight.service");
 
@@ -9,14 +11,14 @@ const router = express.Router();
 const MIN_VALID_TEMPERATURE = -20;
 const MAX_VALID_TEMPERATURE = 120;
 const columns = `
-  t.id, t.patient_id AS patientId, t.device_id AS deviceId, t.timestamp,
-  t.grid, t.interpolated_grid AS interpolatedGrid,
-  t.interpolation_width AS interpolationWidth,
-  t.interpolation_height AS interpolationHeight,
-  t.heatmap_pixels AS heatmapPixels, t.heatmap_colors AS heatmapColors,
-  t.max_temp AS maxTemp, t.min_temp AS minTemp,
-  t.avg_temp AS avgTemp, t.hotspot_x AS hotspotX, t.hotspot_y AS hotspotY,
-  t.created_at AS createdAt`;
+  t.id, t.patient_id AS "patientId", t.device_id AS "deviceId", t.group_id AS "groupId", t.timestamp,
+  t.grid, t.interpolated_grid AS "interpolatedGrid",
+  t.interpolation_width AS "interpolationWidth",
+  t.interpolation_height AS "interpolationHeight",
+  t.heatmap_pixels AS "heatmapPixels", t.heatmap_colors AS "heatmapColors",
+  t.max_temp AS "maxTemp", t.min_temp AS "minTemp",
+  t.avg_temp AS "avgTemp", t.hotspot_x AS "hotspotX", t.hotspot_y AS "hotspotY",
+  t.created_at AS "createdAt"`;
 const validReadingSql = `
   t.min_temp BETWEEN ${MIN_VALID_TEMPERATURE} AND ${MAX_VALID_TEMPERATURE}
   AND t.avg_temp BETWEEN ${MIN_VALID_TEMPERATURE} AND ${MAX_VALID_TEMPERATURE}
@@ -48,7 +50,7 @@ function isValidTemperatureMatrix(matrix, rows, columns) {
 function temperatureDiagnostics(data, reason) {
   const gridIsArray = Array.isArray(data.grid);
   const interpolatedGridIsArray = Array.isArray(data.interpolatedGrid);
-  console.warn("Leitura AMG8833 descartada:", {
+  console.warn("Leitura térmica descartada:", {
     reason,
     maxTemp: data.maxTemp,
     minTemp: data.minTemp,
@@ -74,11 +76,11 @@ function temperatureDiagnostics(data, reason) {
   });
 }
 
-router.get("/latest", optionalAuthenticate, async (request, response, next) => {
+router.get("/latest", authenticateToken, async (request, response, next) => {
   try {
     const scope = buildReadingScope(request, "t");
     const rows = await db.query(
-      `SELECT ${columns} FROM temperature_readings t${appendScopeCondition(scope.sql, validReadingSql)}
+      `SELECT ${columns} FROM synapsea.temperature_readings t${appendScopeCondition(scope.sql, validReadingSql)}
        ORDER BY t.timestamp DESC LIMIT 1`,
       scope.params
     );
@@ -88,12 +90,12 @@ router.get("/latest", optionalAuthenticate, async (request, response, next) => {
   }
 });
 
-router.get("/history", optionalAuthenticate, async (request, response, next) => {
+router.get("/history", authenticateToken, async (request, response, next) => {
   try {
-    const limit = Math.min(Math.max(Number(request.query.limit) || 100, 1), 500);
+    const limit = Math.min(Math.max(Math.trunc(Number(request.query.limit)) || 100, 1), 500);
     const scope = buildReadingScope(request, "t");
     const rows = await db.query(
-      `SELECT ${columns} FROM temperature_readings t${appendScopeCondition(scope.sql, validReadingSql)}
+      `SELECT ${columns} FROM synapsea.temperature_readings t${appendScopeCondition(scope.sql, validReadingSql)}
        ORDER BY t.timestamp DESC LIMIT ${limit}`,
       scope.params
     );
@@ -103,7 +105,7 @@ router.get("/history", optionalAuthenticate, async (request, response, next) => 
   }
 });
 
-router.post("/", async (request, response, next) => {
+router.post("/", authenticateDevice("thermal"), async (request, response, next) => {
   const data = request.body || {};
   const validGrid = isValidTemperatureMatrix(data.grid, 8, 8);
   if (!validGrid) {
@@ -150,7 +152,7 @@ router.post("/", async (request, response, next) => {
   if (!validStats || !validHotspot) {
     temperatureDiagnostics(data, "estatisticas ou hotspot invalidos");
     return response.status(400).json({
-      error: "minTemp, avgTemp, maxTemp e hotspot devem representar uma leitura AMG8833 valida."
+      error: "minTemp, avgTemp, maxTemp e hotspot devem representar uma leitura térmica válida."
     });
   }
 
@@ -169,42 +171,47 @@ router.post("/", async (request, response, next) => {
   }
 
   try {
-    const idRows = await db.query("SELECT UUID() AS id");
-    const id = idRows[0].id;
-    const timestamp = toMysqlDateTime(data.timestamp) || toMysqlDateTime(new Date());
-    await db.query(
-      `INSERT INTO temperature_readings (
-        id, patient_id, device_id, timestamp, grid, interpolated_grid,
-        interpolation_width, interpolation_height, heatmap_pixels,
-        heatmap_colors, max_temp, min_temp, avg_temp, hotspot_x, hotspot_y
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id, data.patientId ?? null, data.deviceId ?? null, timestamp,
-        JSON.stringify(data.grid),
-        hasInterpolatedGrid ? JSON.stringify(data.interpolatedGrid) : null,
-        hasInterpolatedGrid ? interpolationWidth : null,
-        hasInterpolatedGrid ? interpolationHeight : null,
-        data.heatmapPixels ? JSON.stringify(data.heatmapPixels) : null,
-        data.heatmapColors ? JSON.stringify(data.heatmapColors) : null,
-        data.maxTemp ?? null, data.minTemp ?? null, data.avgTemp ?? null,
-        data.hotspotX ?? null, data.hotspotY ?? null
-      ]
-    );
-
-    for (const alert of buildTemperatureAlerts(data)) {
-      await db.query(
-        `INSERT INTO alerts (
-          id, patient_id, device_id, title, description, type, is_read, timestamp
-        ) VALUES (UUID(), ?, ?, ?, ?, ?, FALSE, ?)`,
+    const id = randomUUID();
+    await db.transaction(async (query) => {
+      const timestamp = toDateTime(data.timestamp) || toDateTime(new Date());
+      await query(
+        `INSERT INTO synapsea.temperature_readings (
+          id, patient_id, device_id, group_id, timestamp, grid, interpolated_grid,
+          interpolation_width, interpolation_height, heatmap_pixels,
+          heatmap_colors, max_temp, min_temp, avg_temp, hotspot_x, hotspot_y
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          data.patientId ?? null, data.deviceId ?? null, alert.title,
-          alert.description, alert.type, timestamp
+          id, request.device.patientId, request.device.id, request.device.groupId, timestamp,
+          JSON.stringify(data.grid),
+          hasInterpolatedGrid ? JSON.stringify(data.interpolatedGrid) : null,
+          hasInterpolatedGrid ? interpolationWidth : null,
+          hasInterpolatedGrid ? interpolationHeight : null,
+          data.heatmapPixels ? JSON.stringify(data.heatmapPixels) : null,
+          data.heatmapColors ? JSON.stringify(data.heatmapColors) : null,
+          data.maxTemp ?? null, data.minTemp ?? null, data.avgTemp ?? null,
+          data.hotspotX ?? null, data.hotspotY ?? null
         ]
       );
-    }
 
+      for (const alert of buildTemperatureAlerts(data)) {
+        await query(
+          `INSERT INTO synapsea.alerts (
+            id, patient_id, device_id, group_id, title, description, type, is_read, timestamp
+          ) VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, FALSE, ?)`,
+          [
+            request.device.patientId, request.device.id, request.device.groupId, alert.title,
+            alert.description, alert.type, timestamp
+          ]
+        );
+      }
+      await query(
+        `UPDATE synapsea.devices SET last_sync = CURRENT_TIMESTAMP, status = 'connected'
+         WHERE id = ? AND EXISTS (SELECT 1 FROM synapsea.device_assignments WHERE id = ? AND active)`,
+        [request.device.id, request.device.assignmentId]
+      );
+    });
     const rows = await db.query(
-      `SELECT ${columns} FROM temperature_readings t WHERE t.id = ?`,
+      `SELECT ${columns} FROM synapsea.temperature_readings t WHERE t.id = ?`,
       [id]
     );
     response.status(201).json({ data: rows[0] });

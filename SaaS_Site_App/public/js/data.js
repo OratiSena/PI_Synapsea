@@ -67,18 +67,32 @@
     }
   }
 
-  const getLatestVitals = () => request("/vitals/latest", {}, null);
+  const getLatestVitals = (query = "") => request(`/vitals/latest${query}`, {}, null);
   const getVitalsHistory = (query = "") => request(`/vitals/history${query}`, {}, []);
-  const getLatestTemperature = () => request("/temperature/latest", {}, null);
+  const getLatestTemperature = (query = "") => request(`/temperature/latest${query}`, {}, null);
   const getTemperatureHistory = (query = "") => request(`/temperature/history${query}`, {}, []);
   const getDevices = () => request("/devices", {}, []);
-  const getAlerts = () => request("/alerts", {}, []);
+  const getAlerts = (query = "", fallback = []) => request(`/alerts${query}`, {}, fallback);
   const getPatients = () => request("/patients", {}, []);
+  const getPatientSimulations = () => request("/patients/simulations", {}, []);
   const getReports = () => request("/reports", {}, []);
   const getSystemStatus = () => request("/system/status", {}, null);
-  const getLatestInsight = () => request("/insights/latest", {}, null);
+  const getLatestInsight = (query = "") => request(`/insights/latest${query}`, {}, null);
   const getDeviceAssignments = () => request("/devices/assignments", {}, []);
-  const getUsers = () => request("/auth/users", {}, []);
+  const getUsers = (fallback = []) => request("/auth/users?includeUsers=true", {}, fallback);
+
+  async function withdrawEnrollment({ studentId, scope, targetId }) {
+    const response = await authFetch("/api/enrollments/remove", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId, scope, targetId })
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.error || "Não foi possível retirar o vínculo.");
+    }
+    window.dispatchEvent(new Event("synapsea:enrollments-changed"));
+  }
 
   const updateAlertReadStatus = (alertId) => request(`/alerts/${encodeURIComponent(alertId)}/read`, {
     method: "PATCH",
@@ -100,14 +114,14 @@
     body: JSON.stringify(reportData)
   }, null);
 
-  const assignDevice = (deviceId, assignment) => request(`/devices/${encodeURIComponent(deviceId)}/assign`, {
-    method: "POST",
-    body: JSON.stringify(assignment)
-  }, null);
-
   const updateSettings = (settings) => request("/settings", {
     method: "PATCH",
     body: JSON.stringify(settings)
+  }, null);
+
+  const updateUserRole = (userId, role) => request(`/auth/users/${encodeURIComponent(userId)}/role`, {
+    method: "PATCH",
+    body: JSON.stringify({ role })
   }, null);
 
   function connectRealtime() {
@@ -152,16 +166,18 @@
     getDevices,
     getAlerts,
     getPatients,
+    getPatientSimulations,
     getReports,
     getSystemStatus,
     getLatestInsight,
     getDeviceAssignments,
     getUsers,
+    withdrawEnrollment,
+    updateUserRole,
     updateAlertReadStatus,
     createPatient,
     createReport,
     generateReport,
-    assignDevice,
     updateSettings,
     connectRealtime,
     disconnectRealtime,
@@ -177,16 +193,17 @@
     getDevices,
     getAlerts,
     getPatients,
+    getPatientSimulations,
     getReports,
     getSystemStatus,
     getLatestInsight,
     getDeviceAssignments,
     getUsers,
+    updateUserRole,
     updateAlertReadStatus,
     createPatient,
     createReport,
     generateReport,
-    assignDevice,
     updateSettings,
     connectRealtime,
     disconnectRealtime,

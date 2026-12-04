@@ -1,0 +1,138 @@
+.profile-page {
+  max-width: 1120px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.profile-side,
+.profile-form,
+.profile-form fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.profile-form fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.profile-form .btn {
+  justify-self: start;
+}
+
+.profile-fields-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.profile-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-preview {
+  width: 72px;
+  height: 72px;
+  font-size: 1.2rem;
+}
+
+.profile-photo-row label,
+.profile-photo-row input {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.profile-photo-row input {
+  max-width: 100%;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.profile-photo-row input::file-selector-button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-elevated, #182639);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-right: 8px;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+
+.profile-form input[readonly],
+.profile-form small,
+.profile-dialog p {
+  color: var(--muted);
+}
+
+.profile-message {
+  color: var(--primary);
+  margin: 0;
+  font-size: .85rem;
+}
+
+.profile-message:empty {
+  display: none;
+}
+
+.profile-message[data-error="true"],
+.profile-delete {
+  color: #fca5a5;
+}
+
+.profile-danger,
+.profile-delete {
+  border-color: rgb(248 113 113 / 35%);
+}
+
+.profile-dialog {
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface-elevated, #101a2a);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+.profile-dialog h2,
+.profile-dialog p {
+  margin: 0;
+}
+
+.profile-dialog::backdrop {
+  background: rgb(2 8 18 / 75%);
+}
+
+.profile-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .profile-fields-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-photo-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

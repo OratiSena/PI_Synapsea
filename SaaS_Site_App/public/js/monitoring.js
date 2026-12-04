@@ -21,15 +21,17 @@
 
   function renderSensorDevice(devices) {
     const container = document.getElementById("sensor-device-status");
-    const device = devices.find((item) => String(item.type || item.name).toLowerCase().includes("amg8833"));
+    const device = devices.find((item) => item.kind === "thermal" ||
+      [item.type, item.name].some((label) =>
+        typeof label === "string" && formatSensorModel(label).includes("Waveshare 80×62")));
     if (!device) {
-      showEmptyState(container, "O AMG8833 ainda não foi informado pela API.");
+      showEmptyState(container, "O Waveshare 80×62 ainda não foi informado pela API.");
       return;
     }
     container.innerHTML = `
       <div class="compact-item">
         <div class="compact-item-main">
-          <strong>${escapeHtml(device.name || "AMG8833")}</strong>
+          <strong>${escapeHtml(formatSensorModel(device.name) || "Waveshare 80×62")}</strong>
           <span>${escapeHtml(formatRelativeTime(device.lastSync))}</span>
         </div>
         <span class="badge badge-${getStatusColor(device.status)}">${escapeHtml(getDeviceStatusLabel(device.status))}</span>

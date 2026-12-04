@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrar usu?rios | Synapsea</title>
+  <link rel="stylesheet" href="../css/global.css"><link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css"><link rel="stylesheet" href="../css/accounts.css">
+</head>
+<body data-page="accounts" data-title="Administrar usuários">
+  <div class="app-shell"><main class="page-main"><div class="page-content">
+    <section class="page-heading"><div><h1>Administrar usuários</h1><p>Consulte cargos, contas e matrículas.</p></div></section>
+    <article class="card account-list-card">
+      <div class="card-header">
+        <div><h2>Contas da plataforma</h2><p>Usuários disponíveis para administração e futuros vínculos.</p></div>
+        <div class="field account-role-filter">
+          <label for="account-role-filter">Filtrar por cargo</label>
+          <select class="select" id="account-role-filter" aria-controls="users-content">
+            <option value="">Todos os cargos</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body" id="users-content"></div>
+    </article>
+  </div></main></div>
+  <script src="../js/session.js"></script><script src="../js/utils.js"></script><script src="../js/data.js"></script><script src="../js/layout.js"></script><script src="../js/accounts.js"></script>
+</body>
+</html>

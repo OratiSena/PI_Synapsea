@@ -2,14 +2,33 @@
   "use strict";
   let reports = [];
 
-  function exportReport(report) {
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+  function downloadReport(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `synapsea-relatorio-${report.id || "educacional"}.json`;
+    link.download = filename;
+    document.body.append(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportPdf(button) {
+    const id = button.dataset.export;
+    button.disabled = true;
+    button.textContent = "Preparando PDF…";
+    try {
+      const response = await authFetch(`/api/reports/${encodeURIComponent(id)}/pdf`);
+      if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/pdf")) {
+        throw new Error("PDF indisponível.");
+      }
+      downloadReport(await response.blob(), `synapsea-relatorio-${id}.pdf`);
+    } catch (_error) {
+      showToast("Não foi possível baixar o PDF. Tente novamente.", "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Exportar PDF";
+    }
   }
 
   function metricsHtml(content) {
@@ -35,10 +54,12 @@
           <span>Paciente: ${escapeHtml(report.patientName || report.patientId || "--")}</span>
           <span>Criado em: ${escapeHtml(formatDateTime(report.createdAt))}</span>
         </div>
-        <div class="report-actions"><button class="btn btn-sm" data-export="${escapeHtml(report.id)}">Exportar JSON</button></div>
+        <div class="report-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-export="${escapeHtml(report.id)}">Exportar PDF</button>
+        </div>
       </article>`).join("")}</div>`;
     container.querySelectorAll("[data-export]").forEach((button) => {
-      button.addEventListener("click", () => exportReport(reports.find((report) => String(report.id) === button.dataset.export)));
+      button.addEventListener("click", () => exportPdf(button));
     });
   }
 
@@ -50,13 +71,22 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     showLoading("reports-grid");
-    const patients = await getPatients();
+    const result = await getPatients();
+    const patients = (Array.isArray(result) ? result : []).filter(
+      (patient) => !isAdmin() && patient.userId === getCurrentUser()?.id
+    );
     const select = document.getElementById("report-patient");
-    if (select) select.innerHTML = (Array.isArray(patients) ? patients : []).map((patient) =>
+    select?.closest(".field").classList.toggle("hidden", getCurrentUser()?.role === "user");
+    if (select) select.innerHTML = patients.map((patient) =>
       `<option value="${escapeHtml(patient.id)}">${escapeHtml(patient.name)}</option>`
     ).join("");
     loadReports();
-    document.getElementById("open-report-modal")?.addEventListener("click", () => document.getElementById("report-modal").classList.add("open"));
+    const open = document.getElementById("open-report-modal");
+    if (open) {
+      open.classList.toggle("hidden", isAdmin());
+      open.disabled = !patients.length;
+      open.addEventListener("click", () => document.getElementById("report-modal").classList.add("open"));
+    }
     document.querySelectorAll("[data-close-report-modal]").forEach((button) => button.addEventListener("click", () => document.getElementById("report-modal").classList.remove("open")));
     document.getElementById("report-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();

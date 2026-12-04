@@ -18,67 +18,90 @@
     setText("status-general", "Aguardando dados");
   }
 
-  function renderVitals(vitals) {
+  function renderVitals(vitals, simulated) {
     resetMetrics();
     if (!vitals) return;
     metrics.forEach((metric) => {
-      setText(metric.valueId, formatValue(vitals[metric.key], metric.decimals));
-      setText(metric.statusId, vitals[metric.key] === null || vitals[metric.key] === undefined ? "Sem leitura" : "Leitura recebida");
+      setText(metric.valueId, vitals[metric.key] == null ? "--" : formatValue(vitals[metric.key], metric.decimals));
+      const status = vitals[metric.key] == null ? (simulated ? "Sem dado simulado" : "Sem leitura")
+        : simulated ? "Leitura simulada" : "Leitura recebida";
+      setText(metric.statusId, status);
     });
+    if (simulated) {
+      setText("metric-general", vitals.generalStatus || "--");
+      setText("status-general", "Estado definido pelo cenário");
+      return;
+    }
     const status = calculateGeneralStatus(vitals);
     setText("metric-general", getStatusLabel(status));
     setText("status-general", status === "unknown" ? "Aguardando dados" : "Indicador estimado");
   }
 
-  function renderAlerts(alerts) {
+  function renderAlerts(alerts, simulated) {
     const container = document.getElementById("dashboard-alerts");
     if (!container) return;
     if (!alerts.length) {
-      showEmptyState(container, "Nenhum alerta recebido até o momento.");
+      showEmptyState(container, simulated ? "Este cenário não contém alertas simulados." : "Nenhum alerta da PCB selecionada.");
       return;
     }
     container.innerHTML = `<div class="compact-list">${alerts.slice(0, 4).map((alert) => `
       <div class="compact-item">
         <div class="compact-item-main">
           <strong>${escapeHtml(alert.title || "Alerta")}</strong>
-          <span>${escapeHtml(formatRelativeTime(alert.timestamp))}</span>
+          <span>${escapeHtml(simulated ? `${alert.minute} min no cenário` : formatRelativeTime(alert.timestamp))}</span>
         </div>
-        <span class="badge badge-${getStatusColor(alert.type)}">${escapeHtml(getAlertTypeLabel(alert.type))}</span>
+        <span class="badge badge-${simulated ? "info" : getStatusColor(alert.type)}">${escapeHtml(simulated ? "Simulado" : getAlertTypeLabel(alert.type))}</span>
       </div>`).join("")}</div>`;
   }
 
-  function renderDevices(devices) {
+  function renderDevices(source, simulation) {
     const container = document.getElementById("dashboard-devices");
     if (!container) return;
-    if (!devices.length) {
-      showEmptyState(container, "Nenhum dispositivo informado pela API.");
+    if (simulation) {
+      container.innerHTML = `<div class="compact-item">
+        <div class="compact-item-main"><strong>${escapeHtml(simulation.name)}</strong><span>Fonte dos dados</span></div>
+        <span class="badge badge-info">Simulação</span>
+      </div>`;
       return;
     }
-    container.innerHTML = `<div class="compact-list">${devices.slice(0, 5).map((device) => `
+    if (!source) {
+      showEmptyState(container, "Nenhuma PCB disponível.");
+      return;
+    }
+    container.innerHTML = `<div class="compact-list">${source.devices.map((device) => `
       <div class="compact-item">
         <div class="compact-item-main">
-          <strong>${escapeHtml(device.name || device.type || "Dispositivo")}</strong>
+          <strong>${escapeHtml(source.devices.length === 1 ? source.label : device.name || device.id)}</strong>
           <span>${escapeHtml(formatRelativeTime(device.lastSync))}</span>
         </div>
         <span class="badge badge-${getStatusColor(device.status)}">${escapeHtml(getDeviceStatusLabel(device.status))}</span>
       </div>`).join("")}</div>`;
   }
 
-  function renderTemperatureMetric(temperature) {
+  function renderTemperatureMetric(temperature, vitals, simulated) {
     const valid = window.isValidTemperatureReading?.(temperature);
-    setText("metric-temperature", valid ? formatValue(temperature.maxTemp, 1) : "--");
+    const value = valid ? temperature.maxTemp : vitals?.temperature;
+    setText("metric-temperature", value == null ? "--" : formatValue(value, 1));
     setText(
       "status-temperature",
-      valid && temperature.timestamp
+      simulated ? (value == null ? "Sem dado simulado" : "Máxima superficial simulada")
+        : valid && temperature.timestamp
         ? `Máxima, atualizada ${formatRelativeTime(temperature.timestamp)}`
-        : "Aguardando leitura válida"
+        : value != null ? "Leitura da PCB selecionada"
+          : "Sem leitura térmica"
     );
   }
 
-  function renderInsight(insight) {
+  function renderInsight(insight, simulated) {
     const container = document.getElementById("dashboard-insight");
     const badge = document.getElementById("insight-level");
-    if (!container || !badge || !insight) return;
+    if (!container || !badge) return;
+    if (!insight) {
+      badge.className = "badge";
+      badge.textContent = simulated ? "Simulação" : "Aguardando dados";
+      showEmptyState(container, simulated ? "Confira as observações do cenário simulado." : "A análise será exibida quando houver leituras disponíveis.");
+      return;
+    }
     const color = getStatusColor(insight.level);
     badge.className = `badge badge-${color}`;
     badge.textContent = getStatusLabel(insight.level);
@@ -94,56 +117,212 @@
       </div>`;
   }
 
-  async function loadDashboard() {
-    const message = document.getElementById("dashboard-api-message");
-    const [
-      vitals,
-      history,
-      temperatureHistory,
-      alerts,
-      devices,
-      insight,
-      temperature
-    ] = await Promise.all([
-      getLatestVitals(),
-      getVitalsHistory(),
-      getTemperatureHistory(),
-      getAlerts(),
-      getDevices(),
-      getLatestInsight(),
-      getLatestTemperature()
+  const selector = document.getElementById("dashboard-source");
+  const empty = { vitals: null, history: [], temperature: null, temperatureHistory: [], alerts: [], insight: null };
+  let options = [];
+  let manualSource = "";
+  let chartData = { ...empty, simulated: false };
+  let version = 0;
+  let refreshing = false;
+
+  function deviceLabel(device) {
+    const name = formatSensorModel(device.name || device.type) || "PCB";
+    return [name, device.id, device.groupName].filter(Boolean).join(" · ");
+  }
+
+  function boardSources(devices) {
+    const boards = devices.filter((device) => device?.id);
+    const groups = new Map();
+    for (const device of boards) {
+      if (!device.groupId || !["cardio", "thermal"].includes(device.kind)) continue;
+      if (!groups.has(device.groupId)) groups.set(device.groupId, {});
+      groups.get(device.groupId)[device.kind] = device;
+    }
+    const pairs = [...groups].filter(([, devices]) => devices.cardio && devices.thermal);
+    const pairedIds = new Set(pairs.flatMap(([, { cardio, thermal }]) => [cardio.id, thermal.id]));
+    const labels = pairs.map(([, { cardio, thermal }]) => {
+      const isDemoPatient = cardio.metadata?.simulated === true && thermal.metadata?.simulated === true
+        && cardio.patientId && cardio.patientId === thermal.patientId && cardio.patientName;
+      return isDemoPatient ? cardio.patientName : `PCB ${cardio.groupName || "do grupo"}`;
+    });
+    const combined = pairs.map(([groupId, { cardio, thermal }], index) => {
+      const label = labels[index];
+      const context = [cardio.className, cardio.organizationName].filter(Boolean).join(" · ");
+      return { key: `group:${groupId}`, type: "pcb", groupId, devices: [cardio, thermal],
+        label: labels.indexOf(label) !== labels.lastIndexOf(label) && context ? `${label} · ${context}` : label,
+        lastSync: Math.max(Date.parse(cardio.lastSync) || 0, Date.parse(thermal.lastSync) || 0) };
+    });
+    return [...combined, ...boards.filter((device) => !pairedIds.has(device.id)).map((device) =>
+      ({ key: `pcb:${device.id}`, type: "pcb", groupId: device.groupId, devices: [device],
+        label: deviceLabel(device), lastSync: Date.parse(device.lastSync) || 0 }))];
+  }
+
+  function renderOptions(source) {
+    const entries = options.length ? options : [{ key: "", label: "Nenhuma fonte disponível" }];
+    if (selector.options.length !== entries.length || entries.some(({ key, label }, index) =>
+      selector.options[index].value !== key || selector.options[index].text !== label)) {
+      selector.replaceChildren(...entries.map((entry) => new Option(entry.label, entry.key)));
+    }
+    const selected = source?.key || "";
+    if (selector.value !== selected) selector.value = selected;
+    selector.disabled = !options.length;
+  }
+
+  async function automaticSource(boards, simulation) {
+    if (!boards.length) return simulation;
+    const sorted = [...boards].sort((a, b) => b.lastSync - a.lastSync);
+    if (!simulation) return sorted[0];
+    // Choose a real source with visible readings before falling back to the simulation.
+    const [vitals, thermal] = await Promise.all([getLatestVitals(), getLatestTemperature()]);
+    const recent = [vitals, window.isValidTemperatureReading?.(thermal) ? thermal : null]
+      .filter(Boolean).sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
+    return recent.map((reading) => boards.find((board) =>
+      (!board.groupId || reading.groupId === board.groupId) &&
+      board.devices.some((device) => device.id === reading.deviceId))).find(Boolean)
+      || (sorted[0].lastSync ? sorted[0] : simulation);
+  }
+
+  async function readBoard(source) {
+    const [first, second] = source.devices;
+    const makeQuery = (...devices) => {
+      const params = new URLSearchParams(devices.map((device) => ["deviceId", device.id]));
+      if (source.groupId) params.set("groupId", source.groupId);
+      return `?${params}`;
+    };
+    const cardiacQuery = makeQuery(first);
+    const thermalQuery = second ? makeQuery(second) : cardiacQuery;
+    const combinedQuery = second ? makeQuery(first, second) : cardiacQuery;
+    const [vitals, history, temperature, temperatureHistory, alerts, insight] = await Promise.all([
+      getLatestVitals(cardiacQuery), getVitalsHistory(cardiacQuery), getLatestTemperature(thermalQuery),
+      getTemperatureHistory(thermalQuery), getAlerts(combinedQuery), getLatestInsight(combinedQuery)
     ]);
+    return { vitals, history, temperature, temperatureHistory, alerts, insight };
+  }
 
-    renderVitals(vitals);
-    renderTemperatureMetric(temperature);
-    renderVitalsChart("vitals-chart", history, temperatureHistory);
-    renderAlerts(Array.isArray(alerts) ? alerts : []);
-    renderDevices(Array.isArray(devices) ? devices : []);
-    renderInsight(insight);
-    renderThermalHeatmap("dashboard-thermal-canvas", temperature);
+  function renderChart() {
+    renderVitalsChart("vitals-chart", chartData.history, chartData.temperatureHistory, chartData.simulated);
+  }
 
-    const hasData = Boolean(vitals) || (history?.length || alerts?.length || devices?.length);
-    if (message) {
-      message.classList.toggle("hidden", hasData);
-      message.querySelector("span").textContent = SynapseaAPI.isOnline === false
-        ? "Sistema aguardando conexão com a API Node.js/Express do Synapsea para exibir dados reais dos sensores."
-        : "Nenhuma leitura recebida ainda. Conecte o circuito Synapsea ou configure a API para iniciar o monitoramento.";
+  function setSummary(id, count, total, unit, emptyLabel, loading) {
+    const item = document.getElementById(id);
+    const percentage = total ? Math.round(100 * count / total) : null;
+    item.style.setProperty("--summary-progress", `${percentage ?? 0}%`);
+    item.querySelector("[data-value]").textContent = percentage == null ? "—" : `${percentage}%`;
+    item.querySelector("[data-count]").textContent = total
+      ? `${count} de ${total} ${unit}`
+      : loading ? "Carregando dados…" : emptyLabel;
+  }
+
+  function renderSummary(readings, thermalReadings, alerts, simulated, loading) {
+    const vitalCount = readings.filter((reading) =>
+      [reading.bpm, reading.spo2, reading.respiration].every((value) =>
+        value != null && value !== "" && safeNumber(value) !== null)
+    ).length;
+    const thermalCount = simulated ? thermalReadings.length
+      : thermalReadings.filter(window.isValidTemperatureReading).length;
+    const events = simulated ? alerts.length : alerts.filter((alert) => alert.type === "critical").length;
+    setText("dashboard-summary-context", simulated
+      ? "Registros e eventos deste cenário simulado."
+      : "Histórico e alertas da fonte selecionada.");
+    const eventsCard = document.getElementById("summary-alerts");
+    eventsCard.querySelector("[data-label]").textContent = simulated ? "Momentos com evento" : "Alertas críticos";
+    eventsCard.querySelector("[data-description]").textContent = simulated
+      ? "Parcela das leituras do cenário" : "Parcela dos alertas recentes";
+    setSummary("summary-vitals", vitalCount, readings.length, "leituras", "Sem leituras de sinais vitais", loading);
+    setSummary("summary-thermal", thermalCount, readings.length + thermalCount, "registros", "Sem registros no histórico", loading);
+    setSummary("summary-alerts", events, simulated ? readings.length : alerts.length,
+      simulated ? "leituras" : "alertas", simulated ? "Sem leituras simuladas" : "Sem alertas registrados", loading);
+  }
+
+  function renderDashboard(source, data = empty, loading = false) {
+    const simulated = source?.type === "simulation";
+    const board = source?.type === "pcb" ? source : null;
+    const combined = board?.devices.length === 2;
+    const readings = simulated ? [...source.item.readings].sort((a, b) => a.minute - b.minute) : data.history;
+    const vitals = simulated ? readings[readings.length - 1] : data.vitals;
+    const temperature = simulated ? vitals?.thermal : data.temperature;
+    const temperatureHistory = simulated ? readings.filter((reading) => window.isValidTemperatureReading?.(reading.thermal))
+      .map(({ thermal, minute }) => ({ ...thermal, minute })) : data.temperatureHistory;
+    const alerts = simulated ? readings.filter((reading) => reading.event).map(({ minute, event }) =>
+      ({ minute, title: event })).reverse() : Array.isArray(data.alerts) ? data.alerts : [];
+    document.getElementById("dashboard-simulation-notice").classList.toggle("hidden", !simulated);
+    document.getElementById("dashboard-simulation-case").classList.toggle("hidden", !simulated);
+    setText("dashboard-chart-title", simulated ? "Histórico simulado" : "Histórico de medições");
+    setText("dashboard-chart-description", simulated ? "Tempo decorrido no cenário."
+      : combined ? "Leituras cardíacas e térmicas do grupo." : "Leituras da PCB selecionada.");
+
+    if (simulated) {
+      const item = source.item;
+      setText("dashboard-simulation-label", `${item.name} · ${item.age} anos · ${item.organizationName}`);
+      setText("dashboard-simulation-observations", item.observations);
+      document.getElementById("dashboard-simulation-readings").innerHTML = readings.map((reading) => `<tr>
+        <td>${escapeHtml(reading.minute)} min</td><td>${escapeHtml(reading.bpm)}</td><td>${escapeHtml(reading.spo2)}%</td>
+        <td>${escapeHtml(reading.thermal?.maxTemp == null ? "—" : formatValue(reading.thermal.maxTemp, 1))}</td>
+        <td>${escapeHtml(reading.respiration ?? "—")}</td><td>${escapeHtml(reading.stressIndex ?? "—")}</td>
+      </tr>`).join("");
+    }
+    renderVitals(vitals, simulated);
+    chartData = { history: readings, temperatureHistory, simulated };
+    renderChart();
+    renderSummary(readings, temperatureHistory, alerts, simulated, loading);
+    renderTemperatureMetric(temperature, vitals, simulated);
+    renderAlerts(alerts, simulated);
+    renderDevices(board, simulated ? source.item : null);
+    setText("dashboard-device-card-title", simulated ? "Fonte dos dados" : combined ? board.label : "PCB selecionada");
+    setText("dashboard-device-description", simulated ? "Cenário educacional."
+      : combined ? "Placas cardíaca e térmica do grupo." : "Última sincronização informada.");
+    renderInsight(data.insight, simulated);
+    setText("dashboard-heatmap-description", simulated ? "Temperatura superficial simulada." : "Interpolação mais recente do Waveshare 80×62.");
+    renderThermalHeatmap("dashboard-thermal-canvas", temperature,
+      simulated ? "Este cenário não contém mapa térmico." : "Sem mapa térmico da PCB selecionada.", simulated);
+
+    const hasReadings = Boolean(vitals || data.temperature || readings?.length || data.temperatureHistory?.length);
+    const message = document.getElementById("dashboard-api-message");
+    message.classList.toggle("hidden", simulated || hasReadings);
+    message.querySelector("span").textContent = loading ? "Carregando dados da PCB selecionada…"
+      : SynapseaAPI.isOnline === false ? "Aguardando conexão com o sistema."
+        : board ? "A fonte selecionada ainda não enviou leituras."
+          : "Nenhuma leitura disponível. Conecte uma PCB para iniciar o monitoramento.";
+  }
+
+  async function loadDashboard(force = false) {
+    if (refreshing && !force) return;
+    refreshing = true;
+    const current = ++version;
+    try {
+      const [devices, simulations] = await Promise.all([getDevices(), getPatientSimulations()]);
+      if (current !== version) return;
+      const boards = boardSources(Array.isArray(devices) ? devices : []);
+      const cases = (Array.isArray(simulations) ? simulations : []).filter((item) => Array.isArray(item?.readings) && item.readings.length).map((item) =>
+        ({ item, key: `simulation:${item.id}`, label: `Simulação · ${item.name}`, type: "simulation" }));
+      options = [...boards, ...cases];
+      const manual = options.find((entry) => entry.key === manualSource);
+      const simulation = cases[0];
+      let source = manual || await automaticSource(boards, simulation);
+      if (current !== version) return;
+      const data = source?.type === "pcb" ? await readBoard(source) : empty;
+      if (current !== version) return;
+      const noRealReadings = !data.vitals && !data.history?.length && !data.temperature && !data.temperatureHistory?.length;
+      if (!manual && source?.type === "pcb" && simulation && noRealReadings) source = simulation;
+      renderOptions(source);
+      renderDashboard(source, source?.type === "simulation" ? empty : data);
+    } finally {
+      if (current === version) refreshing = false;
     }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    resetMetrics();
+    selector.addEventListener("change", () => {
+      manualSource = selector.value;
+      renderDashboard(options.find((entry) => entry.key === manualSource), empty, true);
+      loadDashboard(true);
+    });
     loadDashboard();
     window.setInterval(loadDashboard, API_CONFIG.refreshInterval);
+    let resizeTimer;
     window.addEventListener("resize", () => {
-      window.clearTimeout(window.__synapseaChartResize);
-      window.__synapseaChartResize = window.setTimeout(async () => {
-        const [vitals, temperatures] = await Promise.all([
-          getVitalsHistory(),
-          getTemperatureHistory()
-        ]);
-        renderVitalsChart("vitals-chart", vitals, temperatures);
-      }, 180);
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(renderChart, 180);
     });
   });
 })();

@@ -9,20 +9,31 @@
   <main class="auth-shell">
     <div class="auth-brand"><span class="brand-mark">S</span><div><strong>Synapsea</strong><span>Health Tech Platform</span></div></div>
     <section class="card auth-card">
-      <h1>Criar conta</h1><p>Cadastre um perfil para acessar o monitoramento educacional.</p>
+      <div id="register-intro">
+        <h1>Criar conta</h1>
+        <p>Após o cadastro, confirme seu e-mail para liberar o acesso ao Synapsea.</p>
+      </div>
       <form class="auth-form" id="register-form">
         <div class="field"><label for="register-name">Nome</label><input class="input" id="register-name" name="name" required maxlength="120"></div>
         <div class="field"><label for="register-email">Email</label><input class="input" id="register-email" name="email" type="email" required></div>
         <div class="form-grid">
-          <div class="field"><label for="register-password">Senha</label><input class="input" id="register-password" name="password" type="password" minlength="6" required></div>
-          <div class="field"><label for="register-confirm">Confirmar senha</label><input class="input" id="register-confirm" name="confirmPassword" type="password" minlength="6" required></div>
+          <div class="field"><label for="register-password">Senha (no mínimo 6 caracteres)</label><input class="input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
+          <div class="field"><label for="register-confirm">Confirmar senha</label><input class="input" id="register-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="6" required></div>
         </div>
-        <div class="field"><label for="register-role">Tipo de conta</label><select class="select" id="register-role" name="role"><option value="user">Usuario</option><option value="admin">Administrador</option></select></div>
-        <div class="field hidden" id="admin-code-field"><label for="register-admin-code">Codigo de administrador</label><input class="input" id="register-admin-code" name="adminCode"></div>
         <p class="auth-message" id="auth-message" aria-live="polite"></p>
         <button class="btn btn-primary" type="submit">Criar conta</button>
       </form>
-      <p class="auth-footer">Ja possui conta? <a href="login.html">Entrar</a></p>
+      <section class="auth-verification hidden" id="register-verification" aria-labelledby="register-verification-title">
+        <span class="auth-verification-icon" aria-hidden="true">✉</span>
+        <h1 id="register-verification-title" tabindex="-1">Confirme seu e-mail</h1>
+        <p id="register-verification-instructions"></p>
+        <p>Depois da confirmação, entre com o e-mail e a senha que você cadastrou.</p>
+        <div class="auth-verification-actions">
+          <a class="btn btn-primary" href="login.html">Ir para o login</a>
+          <a class="btn" href="account.html#action=resend">Reenviar confirmação</a>
+        </div>
+      </section>
+      <p class="auth-footer" id="register-login">Já possui conta? <a href="login.html">Entrar</a></p>
     </section>
   </main>
   <script src="js/session.js"></script><script src="js/auth.js"></script>

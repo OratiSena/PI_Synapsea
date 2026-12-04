@@ -16,7 +16,7 @@ router.get("/status", async (_request, response) => {
       }
     });
   } catch (error) {
-    console.error(error);
+    console.error("PostgreSQL indisponivel:", error.code || error.name);
     response.status(503).json({ error: "Banco de dados indisponivel." });
   }
 });

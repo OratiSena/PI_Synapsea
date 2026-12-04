@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizações, turmas e grupos | Synapsea</title>
+  <link rel="stylesheet" href="../css/global.css"><link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/classes.css">
+</head>
+<body data-page="classes" data-title="Organizações, turmas e grupos">
+  <div class="app-shell"><main class="page-main"><div class="page-content">
+    <section class="page-heading"><div><h1>Organizações, turmas e grupos</h1></div></section>
+    <article class="card hidden" id="create-organization-card">
+      <div class="card-header"><h2>Criar organização</h2></div>
+      <div class="card-body">
+        <form data-class-path="/organizations">
+          <div class="field"><label for="new-organization-name">Nome da organização</label><input class="input" name="name" id="new-organization-name" maxlength="120" required></div>
+          <div class="field"><label for="new-organization-teacher">E-mail do professor responsável (opcional)</label><input class="input" name="teacherEmail" id="new-organization-teacher" type="email" maxlength="160"></div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Criar organização</button></div>
+        </form>
+      </div>
+    </article>
+    <article class="card hidden" id="invitation-inbox">
+      <div class="card-header"><h2>Convites recebidos</h2></div>
+      <div class="card-body" id="invitation-results" aria-live="polite"></div>
+    </article>
+    <article class="card hidden" id="organization-directory">
+      <div class="card-header"><h2>Solicitar acesso</h2></div>
+      <div class="card-body">
+        <form id="organization-search">
+          <div class="field"><label for="organization-query">Pesquisar organização</label>
+            <input class="input" id="organization-query" name="search" maxlength="120" type="search">
+          </div>
+          <div class="form-actions"><button type="submit" class="btn">Pesquisar</button></div>
+        </form>
+        <div id="organization-results"></div>
+        <h3>Meus pedidos</h3>
+        <div id="join-request-status" aria-live="polite"></div>
+      </div>
+    </article>
+    <div class="page-content" id="classes-content" aria-live="polite"></div>
+  </div></main></div>
+  <dialog class="card pcb-credential" id="pcb-credential" aria-labelledby="pcb-credential-title">
+    <div class="card-header"><h2 id="pcb-credential-title">Credencial da placa</h2></div>
+    <div class="card-body">
+      <p id="pcb-credential-device"></p>
+      <p>Copie a credencial para configurar a PCB. Ela é exibida apenas neste momento.</p>
+      <label for="pcb-token">Token da placa</label>
+      <input class="input" id="pcb-token" readonly>
+      <form method="dialog" class="form-actions"><button type="submit" class="btn btn-primary">Fechar</button></form>
+    </div>
+  </dialog>
+  <script src="../js/session.js"></script><script src="../js/utils.js"></script>
+  <script src="../js/data.js"></script><script src="../js/layout.js"></script>
+  <script src="../js/pcb-bluetooth.js"></script><script src="../js/classes.js"></script>
+</body>
+</html>

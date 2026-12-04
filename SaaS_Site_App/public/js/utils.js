@@ -183,7 +183,12 @@
     window.setTimeout(() => toast.remove(), 4200);
   }
 
+  function formatSensorModel(label) {
+    return typeof label === "string" ? label.replace(/\bAMG8833\b/gi, "Waveshare 80×62") : label;
+  }
+
   window.SynapseaUtils = {
+    formatSensorModel,
     formatDateTime,
     formatRelativeTime,
     formatValue,

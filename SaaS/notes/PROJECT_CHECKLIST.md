@@ -106,7 +106,7 @@
 
 ### Monitoramento Térmico
 - [x] Página de temperatura
-- [x] Heatmap do AMG8833
+- [x] Heatmap do Waveshare 80×62
 - [x] Escala de temperatura
 - [x] 3 cards de temperatura (máx, atual, mín)
 - [x] Painel de dispositivos

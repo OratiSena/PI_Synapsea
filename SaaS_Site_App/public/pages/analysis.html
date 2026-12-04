@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistente de análise | Synapsea</title>
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/analysis.css">
+</head>
+<body data-page="analysis" data-title="Assistente de análise">
+  <div class="app-shell"><main class="page-main"><div class="page-content analysis-page">
+    <section class="analysis-workspace" aria-labelledby="analysis-title">
+      <div class="analysis-intro" id="analysis-intro">
+        <span class="analysis-mark" aria-hidden="true">∿</span>
+        <h1 id="analysis-title">O que você quer entender?</h1>
+        <p>Converse com o assistente do Synapsea sobre sinais e medições.</p>
+      </div>
+      <div class="analysis-thread hidden" id="analysis-thread">
+        <div class="analysis-thread-header">
+          <h2>Conversa</h2>
+          <button class="btn btn-sm" id="analysis-clear" type="button">Nova conversa</button>
+        </div>
+        <div id="analysis-conversation" class="analysis-conversation" role="log" aria-label="Mensagens da conversa"></div>
+      </div>
+      <div class="analysis-dock">
+        <form id="analysis-form" class="analysis-composer">
+          <label class="sr-only" for="analysis-question">Sua pergunta</label>
+          <textarea id="analysis-question" rows="2" maxlength="1000" required placeholder="Pergunte sobre uma leitura ou um indicador…" aria-describedby="analysis-note"></textarea>
+          <div class="analysis-composer-actions">
+            <div class="analysis-source hidden" id="analysis-source-field">
+              <label for="analysis-source">Incluir medições</label>
+              <select class="select" id="analysis-source">
+                <option value="">Sem medições</option>
+                <option value="personal">Minhas medições · últimas 24 h</option>
+              </select>
+            </div>
+            <button class="btn btn-primary analysis-send" id="analysis-send" type="submit" disabled>
+              Enviar <span aria-hidden="true">↑</span>
+            </button>
+          </div>
+        </form>
+        <p class="analysis-status" id="analysis-status" role="status">Verificando o serviço de IA…</p>
+        <p id="analysis-note" class="analysis-note">Uso educacional. Evite incluir nomes, documentos ou dados identificáveis.</p>
+      </div>
+      <section class="analysis-suggestions" id="analysis-suggestions" aria-labelledby="analysis-suggestions-title">
+        <h2 id="analysis-suggestions-title">Sugestões de perguntas</h2>
+        <div class="analysis-suggestion-grid">
+          <button type="button" class="analysis-suggestion" data-question="O que a saturação de oxigênio (SpO₂) representa?">
+            <span class="analysis-topic" aria-hidden="true">O₂</span><span>Entender a SpO₂</span><span class="analysis-suggestion-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" class="analysis-suggestion" data-question="Como interpreto as cores e o ponto mais quente de um mapa térmico?">
+            <span class="analysis-topic" aria-hidden="true">°C</span><span>Ler um mapa térmico</span><span class="analysis-suggestion-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" class="analysis-suggestion" data-question="O que pode causar oscilações nas leituras de batimentos e como reconheço um sinal irregular do sensor?">
+            <span class="analysis-topic" aria-hidden="true">∿</span><span>Entender oscilações do sensor</span><span class="analysis-suggestion-arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </section>
+    </section>
+  </div></main></div>
+  <script src="../js/session.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/data.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/analysis.js"></script>
+</body>
+</html>

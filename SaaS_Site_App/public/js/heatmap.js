@@ -50,7 +50,7 @@
       && Number(data.avgTemp) <= Number(data.maxTemp);
   }
 
-  function renderThermalHeatmap(canvasId, temperatureData) {
+  function renderThermalHeatmap(canvasId, temperatureData, emptyMessage = "Aguardando leitura válida do Waveshare 80×62.", simulated = false) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const rawGrid = temperatureData?.grid;
@@ -66,7 +66,7 @@
       const empty = document.getElementById(`${canvasId}-empty`);
       if (empty) {
         empty.classList.remove("hidden");
-        showEmptyState(empty, "Aguardando leitura valida do AMG8833.");
+        showEmptyState(empty, emptyMessage);
       }
       return;
     }
@@ -76,7 +76,12 @@
     const values = grid.flat().map(Number).filter(Number.isFinite);
     const min = safeNumber(temperatureData.minTemp, Math.min(...values));
     const max = safeNumber(temperatureData.maxTemp, Math.max(...values));
-    const displaySize = Math.min(620, Math.max(280, canvas.parentElement?.clientWidth || 480));
+    const parent = canvas.parentElement;
+    const style = getComputedStyle(parent);
+    const displaySize = Math.max(1, Math.min(620, Math.floor(parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))));
+    if (canvasId === "dashboard-thermal-canvas") {
+      canvas.setAttribute("aria-label", simulated ? "Mapa térmico simulado" : "Mapa térmico interpolado");
+    }
     const dpr = window.devicePixelRatio || 1;
     canvas.width = displaySize * dpr;
     canvas.height = displaySize * dpr;

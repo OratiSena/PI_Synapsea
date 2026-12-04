@@ -6,7 +6,7 @@ Sistema de monitoramento de saúde de baixo custo integrado com sensores bioméd
 
 - **Dashboard Premium**: Interface moderna e profissional com design dark premium
 - **Monitoramento em Tempo Real**: Sinais vitais (BPM, SpO₂, Temperatura, Índice de Estresse, Respiração)
-- **Heatmap Térmico**: Visualização avançada de temperatura corporal com sensor AMG8833
+- **Heatmap Térmico**: Visualização avançada de temperatura corporal com sensor Waveshare 80×62
 - **Sistema de Alertas**: Notificações inteligentes de eventos críticos
 - **Arquitetura Escalável**: Preparado para integração com backend Node.js/NestJS
 - **Responsivo**: Funciona perfeitamente em desktops, tablets e smartphones

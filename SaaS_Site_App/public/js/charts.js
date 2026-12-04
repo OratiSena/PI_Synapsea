@@ -9,7 +9,7 @@
     { key: "respiration", label: "Respiracao", color: "#00d4ff", source: "vitals" }
   ];
 
-  function renderVitalsChart(containerId, vitalsData, temperatureData = []) {
+  function renderVitalsChart(containerId, vitalsData, temperatureData = [], simulated = false) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
@@ -17,19 +17,20 @@
     const temperatures = Array.isArray(temperatureData)
       ? temperatureData.filter((row) => window.isValidTemperatureReading?.(row))
       : [];
-    const allRows = [...vitals, ...temperatures]
-      .filter((row) => row.timestamp && !Number.isNaN(new Date(row.timestamp).getTime()))
-      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const time = (row) => simulated ? row.minute : row.timestamp ? Date.parse(row.timestamp) : NaN;
+    const times = [...vitals, ...temperatures].map(time).filter(Number.isFinite);
 
-    if (!allRows.length) {
-      showEmptyState(container, "Aguardando historico de sinais vitais.");
+    if (!times.length) {
+      showEmptyState(container, "Aguardando histórico de medições.");
       return;
     }
 
-    container.innerHTML = '<canvas class="chart-canvas" aria-label="Grafico de sinais vitais"></canvas>';
+    container.innerHTML = '<canvas class="chart-canvas"></canvas>';
     const canvas = container.querySelector("canvas");
     const dpr = window.devicePixelRatio || 1;
-    const width = Math.max(320, container.clientWidth);
+    canvas.setAttribute("aria-label", simulated ? "Gráfico de batimentos e SpO₂ simulados" : "Gráfico de medições da PCB selecionada");
+    const style = getComputedStyle(container);
+    const width = Math.max(1, container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
     const height = 320;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -55,16 +56,16 @@
       ctx.stroke();
     }
 
-    const firstTimestamp = new Date(allRows[0].timestamp).getTime();
-    const lastTimestamp = new Date(allRows[allRows.length - 1].timestamp).getTime();
+    const firstTimestamp = Math.min(...times);
+    const lastTimestamp = Math.max(...times);
     const timeRange = Math.max(1, lastTimestamp - firstTimestamp);
 
     series.forEach((item) => {
       const sourceRows = item.source === "temperature" ? temperatures : vitals;
       const points = sourceRows
         .map((row) => ({
-          timestamp: new Date(row.timestamp).getTime(),
-          value: safeNumber(row[item.key])
+          timestamp: time(row),
+          value: row[item.key] == null ? null : safeNumber(row[item.key])
         }))
         .filter((point) => Number.isFinite(point.timestamp) && point.value !== null)
         .sort((a, b) => a.timestamp - b.timestamp);
@@ -104,11 +105,12 @@
       }
     });
 
+    const label = (position) => simulated ? `${position} min` : timeLabel(position);
     ctx.fillStyle = "#64748b";
     ctx.textAlign = "left";
-    ctx.fillText(timeLabel(allRows[0]?.timestamp), padding.left, height - 12);
+    ctx.fillText(label(firstTimestamp), padding.left, height - 12);
     ctx.textAlign = "right";
-    ctx.fillText(timeLabel(allRows[allRows.length - 1]?.timestamp), width - padding.right, height - 12);
+    ctx.fillText(label(lastTimestamp), width - padding.right, height - 12);
   }
 
   function timeLabel(value) {

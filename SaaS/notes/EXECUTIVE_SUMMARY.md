@@ -9,7 +9,7 @@
 ## 💡 Propósito
 
 Criar um sistema de monitoramento de saúde educacional que:
-- Integra sensores biomédicos reais (MAX30102, AMG8833)
+- Integra sensores biomédicos reais (MAX30102, Waveshare 80×62)
 - Oferece interface profissional similar a plataformas comerciais
 - Funciona com microcontrolador ESP32
 - Fornece analytics em tempo real
@@ -26,13 +26,13 @@ Criar um sistema de monitoramento de saúde educacional que:
 - **Design Dark Mode**: Premium, moderno, profissional
 
 ### 2. Monitoramento Térmico
-- **Heatmap Avançado**: Visualização 8x8 do sensor AMG8833
+- **Heatmap Avançado**: Visualização das leituras do sensor Waveshare 80×62
 - **Interpolação Térmica**: Cores gradientes (azul→verde→amarelo→vermelho)
 - **Escala Interativa**: Mínima, atual e máxima temperatura
 - **Marcador de Hotspot**: Indica ponto mais quente
 
 ### 3. Gestão de Dispositivos
-- **Painel de Conexão**: Status de AMG8833, MAX30102, ESP32, Sistema
+- **Painel de Conexão**: Status de Waveshare 80×62, MAX30102, ESP32, Sistema
 - **Indicadores Animados**: Led verde pulsante para conectado
 - **Informações Técnicas**: Especificações de cada sensor
 
@@ -65,7 +65,7 @@ Criar um sistema de monitoramento de saúde educacional que:
 
 ### Hardware
 - **Microcontroller**: ESP32
-- **Sensor Térmico**: AMG8833 (IR 8x8)
+- **Sensor Térmico**: Waveshare 80×62
 - **Sensor Vital**: MAX30102 (SpO₂/BPM)
 
 ---
@@ -84,7 +84,7 @@ Criar um sistema de monitoramento de saúde educacional que:
 ### Sensores
 | Sensor | Tipo | Interface |
 |--------|------|-----------|
-| AMG8833 | Câmera Térmica IR 8x8 | I2C (0x68) |
+| Waveshare 80×62 | Sensor térmico | Telemetria via ESP32 |
 | MAX30102 | Óptico (SpO₂/BPM) | I2C (0x57) |
 | ESP32 | Microcontrolador | WiFi/BLE |
 

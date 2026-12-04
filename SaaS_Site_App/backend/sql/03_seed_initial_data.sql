@@ -21,7 +21,7 @@ INSERT INTO devices (id, name, type, status, last_sync, metadata)
 VALUES
   ('esp32-001', 'Circuito ESP32', 'ESP32', 'waiting', NULL, JSON_OBJECT()),
   ('max30102-001', 'Sensor MAX30102', 'MAX30102', 'waiting', NULL, JSON_OBJECT()),
-  ('amg8833-001', 'Sensor AMG8833', 'AMG8833', 'waiting', NULL, JSON_OBJECT()),
+  ('amg8833-001', 'Sensor Waveshare 80×62', 'Waveshare 80×62', 'waiting', NULL, JSON_OBJECT()),
   ('ili9341-001', 'Display ILI9341', 'ILI9341', 'waiting', NULL, JSON_OBJECT())
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),

@@ -1,0 +1,65 @@
+.account-list-card .card-header { flex-wrap: wrap; }
+.account-role-filter { width: min(100%, 240px); }
+
+.enrollment-removal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.enrollment-removal .select {
+  width: auto;
+  max-width: 210px;
+  min-height: 34px;
+  min-width: 120px;
+}
+
+.student-links {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.student-links li + li { margin-top: 4px; }
+
+@media (max-width: 660px) {
+  .student-list-card .data-table,
+  .student-list-card .data-table tbody,
+  .student-list-card .data-table tr {
+    display: block;
+  }
+
+  .student-list-card .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .student-list-card .data-table tbody tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .student-list-card .data-table tbody tr:last-child { border-bottom: 0; }
+
+  .student-list-card .data-table td {
+    display: block;
+    padding: 6px 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .student-list-card .data-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(90px, 36%) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .student-list-card .data-table td[data-label]::before {
+    color: var(--muted);
+    content: attr(data-label);
+  }
+}

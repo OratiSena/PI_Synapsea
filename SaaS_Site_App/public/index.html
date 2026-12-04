@@ -19,12 +19,21 @@
             <h1>Visão geral do monitoramento</h1>
             <p>Acompanhe os sinais enviados pelo circuito Synapsea. Indicadores são educacionais e não substituem equipamento médico profissional.</p>
           </div>
-          <span class="badge badge-info">Atualização automática</span>
+          <div class="field dashboard-source-field">
+            <label for="dashboard-source">Selecionar PCB</label>
+            <select class="select" id="dashboard-source" disabled>
+              <option value="">Carregando fontes…</option>
+            </select>
+          </div>
         </section>
 
         <div class="notice dashboard-message" id="dashboard-api-message">
           <strong aria-hidden="true">i</strong>
           <span>Nenhuma leitura recebida ainda. Conecte o circuito Synapsea ou configure a API para iniciar o monitoramento.</span>
+        </div>
+        <div class="notice dashboard-message dashboard-simulation-notice hidden" id="dashboard-simulation-notice">
+          <div><strong>Simulação educacional</strong><span id="dashboard-simulation-label"></span></div>
+          <a class="btn btn-sm" href="pages/patients.html">Ver caso em Pacientes</a>
         </div>
 
         <section class="vitals-grid" aria-label="Sinais vitais mais recentes">
@@ -41,7 +50,7 @@
             <div class="vital-status" id="status-spo2">Aguardando leitura</div>
           </article>
           <article class="card vital-card" style="--metric-color:#a78bfa">
-            <div class="vital-top"><span class="metric-icon">°C</span><span class="badge">AMG8833</span></div>
+            <div class="vital-top"><span class="metric-icon">°C</span><span class="badge">Waveshare 80×62</span></div>
             <p class="vital-label">Temperatura</p>
             <div class="vital-value-row"><strong class="vital-value" id="metric-temperature">--</strong><span class="vital-unit">°C</span></div>
             <div class="vital-status" id="status-temperature">Aguardando leitura</div>
@@ -67,9 +76,9 @@
         </section>
 
         <section class="dashboard-layout">
-          <article class="card">
+          <article class="card dashboard-history-card">
             <div class="card-header">
-              <div><h2>Histórico de sinais vitais</h2><p>Leituras recebidas da API REST.</p></div>
+              <div><h2 id="dashboard-chart-title">Histórico de sinais vitais</h2><p id="dashboard-chart-description">Leituras da PCB selecionada.</p></div>
               <div class="chart-legend">
                 <span class="legend-item"><i class="legend-dot" style="background:#ef4444"></i>BPM</span>
                 <span class="legend-item"><i class="legend-dot" style="background:#38bdf8"></i>SpO₂</span>
@@ -79,9 +88,50 @@
               </div>
             </div>
             <div class="card-body chart-wrap" id="vitals-chart"></div>
+            <section class="dashboard-summary" aria-labelledby="dashboard-summary-title">
+              <div class="dashboard-summary-heading">
+                <h3 id="dashboard-summary-title">Resumo dos registros</h3>
+                <p id="dashboard-summary-context">Histórico e alertas da fonte selecionada.</p>
+              </div>
+              <div class="dashboard-summary-grid">
+                <div class="dashboard-summary-item" id="summary-vitals">
+                  <div class="dashboard-summary-ring"><strong data-value>—</strong></div>
+                  <div class="dashboard-summary-copy">
+                    <h4>Sinais completos</h4>
+                    <p data-count>Sem leituras de sinais vitais</p>
+                    <small>BPM, SpO₂ e respiração</small>
+                  </div>
+                </div>
+                <div class="dashboard-summary-item" id="summary-thermal">
+                  <div class="dashboard-summary-ring"><strong data-value>—</strong></div>
+                  <div class="dashboard-summary-copy">
+                    <h4>Mapas térmicos</h4>
+                    <p data-count>Sem registros no histórico</p>
+                    <small>Parcela dos registros que são térmicos</small>
+                  </div>
+                </div>
+                <div class="dashboard-summary-item" id="summary-alerts">
+                  <div class="dashboard-summary-ring"><strong data-value>—</strong></div>
+                  <div class="dashboard-summary-copy">
+                    <h4 data-label>Alertas críticos</h4>
+                    <p data-count>Sem alertas registrados</p>
+                    <small data-description>Parcela dos alertas recentes</small>
+                  </div>
+                </div>
+              </div>
+            </section>
           </article>
 
           <div class="side-stack">
+            <article class="card hidden" id="dashboard-simulation-case">
+              <div class="card-header"><h2>Observações do cenário</h2></div>
+              <div class="card-body"><p id="dashboard-simulation-observations"></p>
+                <div class="table-wrap"><table class="data-table">
+                  <thead><tr><th>Tempo</th><th>BPM</th><th>SpO₂</th><th>Máx. (°C)</th><th>Resp. (rpm)</th><th>Estresse</th></tr></thead>
+                  <tbody id="dashboard-simulation-readings"></tbody>
+                </table></div>
+              </div>
+            </article>
             <article class="card">
               <div class="card-header">
                 <div><h2>Alertas recentes</h2><p>Análise educacional.</p></div>
@@ -91,14 +141,14 @@
             </article>
             <article class="card">
               <div class="card-header">
-                <div><h2>Dispositivos</h2><p>Última sincronização informada.</p></div>
+                <div><h2 id="dashboard-device-card-title">PCB selecionada</h2><p id="dashboard-device-description">Última sincronização informada.</p></div>
                 <a class="btn btn-sm" href="pages/devices.html">Detalhes</a>
               </div>
               <div class="card-body" id="dashboard-devices"></div>
             </article>
             <article class="card">
               <div class="card-header">
-                <div><h2>Mapa térmico</h2><p>Interpolação mais recente do AMG8833.</p></div>
+                <div><h2>Mapa térmico</h2><p id="dashboard-heatmap-description">Interpolação mais recente do Waveshare 80×62.</p></div>
                 <a class="btn btn-sm" href="pages/monitoring.html">Ampliar</a>
               </div>
               <div class="card-body dashboard-heatmap">
@@ -107,17 +157,17 @@
               </div>
             </article>
           </div>
+          <article class="card insight-card">
+            <div class="card-header">
+              <div><h2>Análise de leituras</h2><p>Apoio educacional baseado em regras.</p></div>
+              <span class="badge" id="insight-level">Aguardando dados</span>
+            </div>
+            <div class="card-body" id="dashboard-insight">
+              <div class="empty-state"><div class="state-content"><strong class="state-title">Aguardando dados</strong><p class="state-message">A análise será exibida quando houver leituras disponíveis.</p></div></div>
+            </div>
+            <div class="card-body"><a class="btn" href="pages/analysis.html">Abrir assistente de análise</a></div>
+          </article>
         </section>
-
-        <article class="card insight-card">
-          <div class="card-header">
-            <div><h2>Análise inteligente</h2><p>Apoio educacional baseado em regras e preparado para futura IA local.</p></div>
-            <span class="badge" id="insight-level">Aguardando dados</span>
-          </div>
-          <div class="card-body" id="dashboard-insight">
-            <div class="empty-state"><div class="state-content"><strong class="state-title">Aguardando dados</strong><p class="state-message">A análise será exibida quando houver leituras disponíveis.</p></div></div>
-          </div>
-        </article>
       </div>
     </main>
   </div>

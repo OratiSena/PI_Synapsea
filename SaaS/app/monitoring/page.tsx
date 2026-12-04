@@ -50,7 +50,7 @@ export default function MonitoringPage() {
     );
   }
 
-  const amg8833Device = devices.find((d) => d.id === 'amg8833');
+  const thermalDevice = devices.find((d) => d.id === 'waveshare-80x62');
 
   return (
     <Container>
@@ -65,7 +65,7 @@ export default function MonitoringPage() {
               </h1>
             </div>
             <p className="text-text-secondary">
-              Sensor AMG8833 – Mapa térmico em tempo real
+              Sensor Waveshare 80×62 – Mapa térmico em tempo real
             </p>
           </div>
           <Badge variant="success">Monitoramento ativo</Badge>
@@ -80,7 +80,7 @@ export default function MonitoringPage() {
             <div className="flex items-start gap-6">
               <div className="flex-1">
                 <h3 className="text-lg font-semibold text-white mb-4">
-                  Mapa Térmico – AMG8833
+                  Mapa Térmico – Waveshare 80×62
                 </h3>
                 <div className="bg-black/40 p-4 rounded-lg">
                   <ThermalHeatmap data={temperature} width={400} height={400} />
@@ -128,7 +128,7 @@ export default function MonitoringPage() {
         {/* Right Sidebar */}
         <div className="col-span-1 space-y-6">
           <DevicesPanel devices={devices} />
-          {amg8833Device && <SensorInfo device={amg8833Device} />}
+          {thermalDevice && <SensorInfo device={thermalDevice} />}
         </div>
       </div>
     </Container>

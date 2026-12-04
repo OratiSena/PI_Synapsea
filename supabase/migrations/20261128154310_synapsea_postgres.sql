@@ -1,0 +1,220 @@
+CREATE SCHEMA synapsea;
+CREATE ROLE synapsea_runtime NOLOGIN;
+REVOKE ALL ON SCHEMA synapsea FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA synapsea TO synapsea_runtime;
+
+CREATE TABLE synapsea.users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE synapsea.patients (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NULL,
+  name VARCHAR(120) NOT NULL,
+  age INT NULL,
+  identifier VARCHAR(80) NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_patients_age CHECK (age IS NULL OR age BETWEEN 0 AND 130),
+  CONSTRAINT fk_patients_user
+    FOREIGN KEY (user_id) REFERENCES synapsea.users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.devices (
+  id VARCHAR(80) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  type VARCHAR(80) NOT NULL,
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('connected', 'waiting', 'offline', 'error')),
+  last_sync TIMESTAMPTZ NULL,
+  metadata JSONB NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE synapsea.device_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_id VARCHAR(80) NOT NULL,
+  user_id UUID NULL,
+  patient_id UUID NULL,
+  assigned_by UUID NULL,
+  active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_device_assignments_device
+    FOREIGN KEY (device_id) REFERENCES synapsea.devices(id) ON DELETE CASCADE,
+  CONSTRAINT fk_device_assignments_user
+    FOREIGN KEY (user_id) REFERENCES synapsea.users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_device_assignments_patient
+    FOREIGN KEY (patient_id) REFERENCES synapsea.patients(id) ON DELETE SET NULL,
+  CONSTRAINT fk_device_assignments_assigned_by
+    FOREIGN KEY (assigned_by) REFERENCES synapsea.users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.vital_signs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  patient_id UUID NULL,
+  device_id VARCHAR(80) NULL,
+  timestamp TIMESTAMPTZ NOT NULL,
+  bpm INT NULL,
+  spo2 DECIMAL(5,2) NULL,
+  temperature DECIMAL(5,2) NULL,
+  stress_index DECIMAL(6,2) NULL,
+  respiration DECIMAL(6,2) NULL,
+  hrv DECIMAL(6,2) NULL,
+  pi DECIMAL(6,2) NULL,
+  ppg JSONB NULL,
+  signal_quality VARCHAR(40) NULL,
+  finger_detected BOOLEAN DEFAULT FALSE,
+  status VARCHAR(40) DEFAULT 'normal',
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_vital_signs_patient
+    FOREIGN KEY (patient_id) REFERENCES synapsea.patients(id) ON DELETE SET NULL,
+  CONSTRAINT fk_vital_signs_device
+    FOREIGN KEY (device_id) REFERENCES synapsea.devices(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.temperature_readings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  patient_id UUID NULL,
+  device_id VARCHAR(80) NULL,
+  timestamp TIMESTAMPTZ NOT NULL,
+  grid JSONB NOT NULL,
+  interpolated_grid JSONB NULL,
+  interpolation_width INT NULL,
+  interpolation_height INT NULL,
+  heatmap_pixels JSONB NULL,
+  heatmap_colors JSONB NULL,
+  max_temp DECIMAL(5,2) NULL,
+  min_temp DECIMAL(5,2) NULL,
+  avg_temp DECIMAL(5,2) NULL,
+  hotspot_x INT NULL,
+  hotspot_y INT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_temperature_readings_patient
+    FOREIGN KEY (patient_id) REFERENCES synapsea.patients(id) ON DELETE SET NULL,
+  CONSTRAINT fk_temperature_readings_device
+    FOREIGN KEY (device_id) REFERENCES synapsea.devices(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  patient_id UUID NULL,
+  device_id VARCHAR(80) NULL,
+  title VARCHAR(160) NOT NULL,
+  description TEXT NULL,
+  type TEXT NOT NULL DEFAULT 'info' CHECK (type IN ('info', 'success', 'warning', 'critical')),
+  is_read BOOLEAN DEFAULT FALSE,
+  timestamp TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_alerts_patient
+    FOREIGN KEY (patient_id) REFERENCES synapsea.patients(id) ON DELETE SET NULL,
+  CONSTRAINT fk_alerts_device
+    FOREIGN KEY (device_id) REFERENCES synapsea.devices(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  patient_id UUID NULL,
+  title VARCHAR(160) NOT NULL,
+  type VARCHAR(80) NOT NULL,
+  content JSONB NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reports_patient
+    FOREIGN KEY (patient_id) REFERENCES synapsea.patients(id) ON DELETE SET NULL
+);
+
+CREATE TABLE synapsea.settings (
+  id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES synapsea.users(id) ON DELETE CASCADE,
+  config_key VARCHAR(120) NOT NULL,
+  UNIQUE (user_id, config_key),
+  config_value JSONB NULL,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX idx_users_email ON synapsea.users (email);
+CREATE INDEX idx_devices_status ON synapsea.devices (status);
+CREATE INDEX idx_device_assignments_device ON synapsea.device_assignments (device_id);
+CREATE INDEX idx_device_assignments_user ON synapsea.device_assignments (user_id);
+CREATE INDEX idx_device_assignments_patient ON synapsea.device_assignments (patient_id);
+CREATE INDEX idx_vital_signs_timestamp ON synapsea.vital_signs (timestamp);
+CREATE INDEX idx_vital_signs_patient ON synapsea.vital_signs (patient_id);
+CREATE INDEX idx_vital_signs_device ON synapsea.vital_signs (device_id);
+CREATE INDEX idx_temperature_readings_timestamp ON synapsea.temperature_readings (timestamp);
+CREATE INDEX idx_temperature_readings_patient ON synapsea.temperature_readings (patient_id);
+CREATE INDEX idx_temperature_readings_device ON synapsea.temperature_readings (device_id);
+CREATE INDEX idx_alerts_timestamp ON synapsea.alerts (timestamp);
+CREATE INDEX idx_alerts_patient ON synapsea.alerts (patient_id);
+
+ALTER TABLE synapsea.users
+  ADD COLUMN email_verification_required BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN email_verification_hash CHAR(64) UNIQUE,
+  ADD COLUMN email_verification_expires_at TIMESTAMPTZ,
+  ADD COLUMN password_reset_hash CHAR(64) UNIQUE,
+  ADD COLUMN password_reset_expires_at TIMESTAMPTZ,
+  ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0 CHECK (session_version >= 0);
+
+ALTER TABLE synapsea.devices ADD COLUMN credential_hash CHAR(64) UNIQUE;
+CREATE UNIQUE INDEX idx_assignments_one_active ON synapsea.device_assignments (device_id) WHERE active;
+CREATE INDEX idx_alerts_device ON synapsea.alerts (device_id);
+CREATE INDEX idx_reports_patient_created ON synapsea.reports (patient_id, created_at DESC);
+CREATE INDEX idx_users_patients ON synapsea.patients (user_id);
+CREATE INDEX idx_assignments_assigned_by ON synapsea.device_assignments (assigned_by);
+
+CREATE FUNCTION synapsea.touch_updated_at() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  NEW.updated_at := CURRENT_TIMESTAMP;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA synapsea FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA synapsea TO synapsea_runtime;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA synapsea TO synapsea_runtime;
+
+CREATE TRIGGER update_timestamp BEFORE UPDATE ON synapsea.users
+FOR EACH ROW EXECUTE FUNCTION synapsea.touch_updated_at();
+
+CREATE TRIGGER update_timestamp BEFORE UPDATE ON synapsea.patients
+FOR EACH ROW EXECUTE FUNCTION synapsea.touch_updated_at();
+
+CREATE TRIGGER update_timestamp BEFORE UPDATE ON synapsea.devices
+FOR EACH ROW EXECUTE FUNCTION synapsea.touch_updated_at();
+
+CREATE TRIGGER update_timestamp BEFORE UPDATE ON synapsea.settings
+FOR EACH ROW EXECUTE FUNCTION synapsea.touch_updated_at();
+
+ALTER TABLE synapsea.users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.users TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.patients ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.patients TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.devices ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.devices TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.device_assignments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.device_assignments TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.vital_signs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.vital_signs TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.temperature_readings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.temperature_readings TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.alerts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.alerts TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.reports ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.reports TO synapsea_runtime USING (true) WITH CHECK (true);
+
+ALTER TABLE synapsea.settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY backend_access ON synapsea.settings TO synapsea_runtime USING (true) WITH CHECK (true);

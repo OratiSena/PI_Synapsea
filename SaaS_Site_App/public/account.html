@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Acesso à conta | Synapsea</title>
+  <link rel="stylesheet" href="css/global.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/auth.css">
+</head>
+<body class="auth-page" data-auth-required="false">
+  <main class="auth-shell">
+    <section class="card auth-card">
+      <h1 id="account-title">Acesso à conta</h1>
+      <p id="account-instructions" hidden></p>
+      <p class="auth-message" id="auth-message" aria-live="polite"></p>
+      <form class="auth-form hidden" id="account-form">
+        <div class="field hidden"><label for="account-email">E-mail</label><input class="input" id="account-email" type="email" autocomplete="email" maxlength="160"></div>
+        <div class="field hidden"><label id="account-password-label" for="account-password">Nova senha (no mínimo 6 caracteres)</label><input class="input" id="account-password" type="password" autocomplete="new-password" minlength="6"></div>
+        <button class="btn btn-primary" type="submit">Confirmar</button>
+      </form>
+      <p class="auth-footer"><a id="account-login-link" href="login.html">Voltar ao login</a></p>
+      <p class="auth-footer" id="account-resend-link" hidden><a href="account.html#action=resend">Solicitar novo link de confirmação</a></p>
+    </section>
+  </main>
+  <script src="js/auth.js"></script>
+</body>
+</html>

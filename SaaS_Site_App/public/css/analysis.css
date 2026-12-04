@@ -1,0 +1,142 @@
+body[data-page="analysis"] .page-main {
+  background: radial-gradient(ellipse at 50% 36%, #122841 0, #091423 44%, #070f1d 83%);
+}
+
+.analysis-page { width: min(100%, 820px); margin-inline: auto; }
+.analysis-workspace {
+  display: flex;
+  min-height: max(520px, calc(100dvh - var(--header-height) - 66px));
+  flex-direction: column;
+  justify-content: center;
+  gap: 25px;
+  padding-block: 26px 38px;
+}
+.analysis-intro { text-align: center; }
+.analysis-mark {
+  display: inline-grid;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 15px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 17px;
+  background: #112d45;
+  color: #7de7ff;
+  font-size: 2rem;
+  line-height: 1;
+}
+.analysis-intro h1 {
+  margin: 0 0 7px;
+  font-size: clamp(1.7rem, 4vw, 2.7rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+.analysis-intro p { margin: 0; color: var(--muted); font-size: 0.93rem; }
+
+.analysis-composer {
+  padding: 13px 15px 12px;
+  border: 1px solid #29445d;
+  border-radius: 19px;
+  background: #102135;
+  box-shadow: 0 15px 45px #030b14a6;
+}
+.analysis-composer:focus-within { border-color: #5b9bb7; }
+#analysis-question {
+  display: block;
+  width: 100%;
+  min-height: 63px;
+  max-height: 160px;
+  padding: 9px 7px;
+  resize: vertical;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+#analysis-question::placeholder { color: #a1b5c8; }
+.analysis-composer-actions { display: flex; align-items: end; justify-content: space-between; gap: 10px; }
+.analysis-source { min-width: 0; width: min(100%, 300px); }
+.analysis-source label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 0.75rem; }
+.analysis-source .select { min-height: 36px; padding-block: 6px; font-size: 0.82rem; }
+.analysis-send {
+  min-height: 39px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  gap: 9px;
+  padding: 6px 13px;
+  border-radius: 10px;
+}
+.analysis-status, .analysis-note { margin: 7px 3px 0; color: var(--muted); font-size: 0.78rem; }
+.analysis-status:empty { display: none; }
+.analysis-status[data-tone="error"] { color: #fca5a5; }
+.analysis-status[data-tone="unavailable"] { color: #d8bc91; }
+.analysis-note { font-size: 0.74rem; }
+
+.analysis-suggestions h2 { margin: 0 0 9px; color: #bccbdd; font-size: 0.83rem; font-weight: 650; }
+.analysis-suggestion-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.analysis-suggestion {
+  display: flex;
+  min-width: 0;
+  min-height: 63px;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #263c54;
+  border-radius: 12px;
+  background: #0d1b2c;
+  color: #e1e9f4;
+  font-size: 0.82rem;
+  text-align: left;
+}
+.analysis-suggestion:hover, .analysis-suggestion:focus-visible {
+  border-color: #5b9bb7;
+  background: #142942;
+  outline-offset: 2px;
+}
+.analysis-topic {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  place-items: center;
+  border-radius: 8px;
+  background: #163650;
+  color: #8ce9ff;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.analysis-suggestion-arrow { margin-left: auto; color: #7fc1d9; }
+
+.analysis-workspace.has-conversation { justify-content: flex-start; padding-top: 0; }
+.analysis-thread { flex: 1; }
+.analysis-thread-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.analysis-thread-header h2 { margin: 0; font-size: 1rem; }
+.analysis-conversation { display: grid; gap: 21px; padding: 20px 0 3px; }
+.analysis-message { justify-self: start; width: min(100%, 680px); }
+.analysis-message strong { display: block; margin: 0 0 6px; color: #93d9ed; font-size: 0.77rem; }
+.analysis-message p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.analysis-message.user {
+  justify-self: end;
+  width: fit-content;
+  max-width: min(90%, 570px);
+  padding: 11px 15px;
+  border: 1px solid #31516a;
+  border-radius: 14px 14px 4px 14px;
+  background: #172f47;
+}
+.analysis-message.assistant { padding: 2px 0 2px 15px; border-left: 2px solid #396983; }
+.has-conversation .analysis-dock { position: sticky; z-index: 1; bottom: 0; padding: 10px 0; background: #091423; }
+
+@media (max-width: 760px) {
+  .analysis-workspace { min-height: calc(100dvh - 120px); gap: 20px; padding-block: 12px 18px; }
+  .analysis-suggestion-grid { grid-template-columns: 1fr; gap: 6px; }
+  .analysis-suggestion { min-height: 43px; padding: 6px 9px; }
+  .analysis-composer { padding: 9px 10px; }
+  .analysis-composer-actions { gap: 5px; }
+}

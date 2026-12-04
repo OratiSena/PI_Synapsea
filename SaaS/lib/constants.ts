@@ -47,20 +47,10 @@ export const PERIODS = [
 ];
 
 export const DEVICES_INFO = {
-  AMG8833: {
-    name: 'AMG8833',
+  WAVESHARE_80X62: {
+    name: 'Waveshare 80×62',
     type: 'Sensor Térmico',
-    model: 'Array Térmico IR 8x8',
-    specs: {
-      resolution: '8x8 pixels',
-      fieldOfView: '60°',
-      updateRate: '1 Hz',
-      rangeMin: -20,
-      rangeMax: 80,
-      accuracy: '±2.5°C',
-      interface: 'I2C',
-      address: '0x68',
-    },
+    model: 'Waveshare 80×62',
   },
   MAX30102: {
     name: 'MAX30102',

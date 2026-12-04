@@ -1,8 +1,8 @@
-function toMysqlDateTime(value) {
+function toDateTime(value) {
   if (!value) return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toISOString().slice(0, 19).replace("T", " ");
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
 }
 
-module.exports = { toMysqlDateTime };
+module.exports = { toDateTime };

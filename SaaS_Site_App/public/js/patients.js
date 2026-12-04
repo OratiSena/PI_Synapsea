@@ -1,6 +1,7 @@
 (function () {
   "use strict";
   let patients = [];
+  let accounts = [];
 
   function initials(name) {
     return String(name || "P").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -14,11 +15,11 @@
     }
     container.innerHTML = `
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Nome</th><th>Conta</th><th>Dispositivo</th><th>Última sessão</th><th>Status</th></tr></thead>
+        <thead><tr><th>Nome do paciente</th><th>E-mail da conta responsável</th><th>Dispositivo</th><th>Última sessão</th><th>Status</th></tr></thead>
         <tbody>${patients.map((patient) => `
           <tr>
             <td><div class="patient-name"><span class="patient-avatar">${escapeHtml(initials(patient.name))}</span><strong>${escapeHtml(patient.name || "Sem nome")}</strong></div></td>
-            <td>${escapeHtml(patient.userEmail || "Conta atual")}</td>
+            <td>${escapeHtml(patient.userEmail || "Sem e-mail exibido")}</td>
             <td>${escapeHtml(patient.devices || "Não vinculado")}</td>
             <td>${escapeHtml(formatDateTime(patient.lastSession))}</td>
             <td><span class="badge badge-${getStatusColor(patient.status)}">${escapeHtml(getStatusLabel(patient.status))}</span></td>
@@ -36,38 +37,41 @@
     renderPatients();
   }
 
-  async function loadUsers() {
-    if (!isAdmin()) return;
-    const users = await getUsers();
-    const select = document.getElementById("patient-user");
-    if (select && Array.isArray(users)) {
-      select.innerHTML = users.map((user) =>
-        `<option value="${escapeHtml(user.id)}">${escapeHtml(user.name)} - ${escapeHtml(user.email)}</option>`
-      ).join("");
-    }
-    const container = document.getElementById("users-content");
-    if (!container || !Array.isArray(users) || !users.length) {
-      if (container) showEmptyState(container, "Nenhuma conta cadastrada.");
-      return;
-    }
-    container.innerHTML = `<div class="table-wrap"><table class="data-table">
-      <thead><tr><th>Nome</th><th>Email</th><th>Permissão</th><th>Status</th></tr></thead>
-      <tbody>${users.map((user) => `<tr>
-        <td><strong>${escapeHtml(user.name)}</strong></td>
-        <td>${escapeHtml(user.email)}</td>
-        <td>${escapeHtml(user.role === "admin" ? "Administrador" : "Usuário")}</td>
-        <td><span class="badge badge-${getStatusColor(user.status)}">${escapeHtml(getStatusLabel(user.status))}</span></td>
-      </tr>`).join("")}</tbody>
-    </table></div>`;
+  async function loadSimulations() {
+    const cases = await getPatientSimulations();
+    if (!Array.isArray(cases) || !cases.length) return;
+    document.getElementById("patient-simulation-cases").innerHTML = cases.map((item) => `
+      <article class="patient-simulation-case">
+        <header class="patient-simulation-header">
+          <div><h3>${escapeHtml(item.name)}</h3>
+            <p>${escapeHtml(item.age)} anos · ${escapeHtml(item.organizationName)}</p></div>
+          <span class="badge badge-info">Simulação</span>
+        </header>
+        <h4>Observações</h4>
+        <p>${escapeHtml(item.observations)}</p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Tempo no cenário</th><th>Batimentos (bpm)</th><th>SpO₂ (%)</th><th>Temp. superficial máx. (°C)</th><th>Respiração (rpm)</th><th>Estresse</th></tr></thead>
+          <tbody>${item.readings.map((reading) => `<tr>
+            <td>${escapeHtml(reading.minute)} min</td>
+            <td>${escapeHtml(reading.bpm)}</td>
+            <td>${escapeHtml(reading.spo2)}</td>
+            <td>${escapeHtml(reading.thermal?.maxTemp == null ? "—" : formatValue(reading.thermal.maxTemp, 1))}</td>
+            <td>${escapeHtml(reading.respiration ?? "—")}</td>
+            <td>${escapeHtml(reading.stressIndex ?? "—")}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </article>`).join("");
+    document.getElementById("patient-simulations").classList.remove("hidden");
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) {
-      setText("patients-list-title", "Meu perfil monitorado");
-      setText("patients-scope-copy", "Dados associados exclusivamente à sua conta.");
+      setText("patients-list-title", "Pacientes autorizados");
+      setText("patients-scope-copy", "Dados disponíveis para sua conta e seus vínculos.");
     }
     showLoading("patients-content");
     loadPatients();
+    loadSimulations();
     loadUsers();
     document.getElementById("patient-search")?.addEventListener("input", (event) => {
       const term = event.target.value.trim().toLowerCase();

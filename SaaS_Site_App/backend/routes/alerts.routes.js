@@ -1,41 +1,30 @@
 const express = require("express");
 const db = require("../db");
-const { authenticateToken } = require("../middleware/auth.middleware");
+const { authenticateToken, requireOperationalRole } = require("../middleware/auth.middleware");
+const { buildReadingScope, dataVisibility } = require("../utils/access");
+const { isAdminRole } = require("../utils/roles");
 
 const router = express.Router();
 const columns = `
-  a.id, a.patient_id AS patientId, a.device_id AS deviceId,
-  a.title, a.description, a.type, a.is_read AS \`read\`,
-  a.timestamp, a.created_at AS createdAt,
-  p.name AS patientName, d.name AS deviceName`;
+  a.id, a.patient_id AS "patientId", a.device_id AS "deviceId", a.group_id AS "groupId",
+  a.title, a.description, a.type, a.is_read AS "read",
+  a.timestamp, a.created_at AS "createdAt",
+  p.name AS "patientName", d.name AS "deviceName"`;
 
 router.get("/", authenticateToken, async (request, response, next) => {
   try {
-    const conditions = [];
-    const params = [];
-    if (request.user.role !== "admin") {
-      conditions.push(`(
-        p.user_id = ?
-        OR EXISTS (
-          SELECT 1 FROM device_assignments da
-          WHERE da.device_id = a.device_id AND da.user_id = ? AND da.active = TRUE
-        )
-      )`);
-      params.push(request.user.id, request.user.id);
-    }
-    if (request.query.type) {
-      conditions.push("a.type = ?");
-      params.push(request.query.type);
-    }
-    const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+    const scope = buildReadingScope(request, "a");
+    const editable = isAdminRole(request.user.role) ? { sql: "FALSE", params: [] }
+      : dataVisibility(request.user, "a", { includeShared: false });
+    const byType = request.query.type ? " AND a.type = ?" : "";
     const rows = await db.query(
-      `SELECT ${columns}
-       FROM alerts a
-       LEFT JOIN patients p ON p.id = a.patient_id
-       LEFT JOIN devices d ON d.id = a.device_id
-       ${where}
+      `SELECT ${columns}, ${editable.sql} AS "canMarkRead"
+       FROM synapsea.alerts a
+       LEFT JOIN synapsea.patients p ON p.id = a.patient_id
+       LEFT JOIN synapsea.devices d ON d.id = a.device_id
+       ${scope.sql}${byType}
        ORDER BY a.timestamp DESC LIMIT 200`,
-      params
+      [...editable.params, ...scope.params, ...(byType ? [request.query.type] : [])]
     );
     response.json({ data: rows });
   } catch (error) {
@@ -43,32 +32,31 @@ router.get("/", authenticateToken, async (request, response, next) => {
   }
 });
 
-router.patch("/:id/read", authenticateToken, async (request, response, next) => {
+router.get("/unread-count", authenticateToken, async (request, response, next) => {
   try {
-    const conditions = ["a.id = ?"];
-    const params = [request.params.id];
-    if (request.user.role !== "admin") {
-      conditions.push(`(
-        p.user_id = ?
-        OR EXISTS (
-          SELECT 1 FROM device_assignments da
-          WHERE da.device_id = a.device_id AND da.user_id = ? AND da.active = TRUE
-        )
-      )`);
-      params.push(request.user.id, request.user.id);
-    }
-    const allowed = await db.query(
-      `SELECT a.id FROM alerts a
-       LEFT JOIN patients p ON p.id = a.patient_id
-       WHERE ${conditions.join(" AND ")}`,
-      params
+    const scope = buildReadingScope(request, "a");
+    const [result] = await db.query(
+      `SELECT COUNT(*)::int AS count FROM synapsea.alerts a${scope.sql} AND a.is_read IS NOT TRUE`,
+      scope.params
     );
-    if (!allowed[0]) return response.status(404).json({ error: "Alerta nao encontrado." });
-    await db.query("UPDATE alerts SET is_read = TRUE WHERE id = ?", [request.params.id]);
+    response.json({ data: result });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/:id/read", authenticateToken, requireOperationalRole, async (request, response, next) => {
+  try {
+    const visibility = dataVisibility(request.user, "a", { includeShared: false });
+    const result = await db.query(
+      `UPDATE synapsea.alerts a SET is_read = TRUE WHERE a.id = ? AND ${visibility.sql}`,
+      [request.params.id, ...visibility.params]
+    );
+    if (!result.affectedRows) return response.status(404).json({ error: "Alerta nao encontrado." });
     const rows = await db.query(
-      `SELECT ${columns} FROM alerts a
-       LEFT JOIN patients p ON p.id = a.patient_id
-       LEFT JOIN devices d ON d.id = a.device_id
+      `SELECT ${columns} FROM synapsea.alerts a
+       LEFT JOIN synapsea.patients p ON p.id = a.patient_id
+       LEFT JOIN synapsea.devices d ON d.id = a.device_id
        WHERE a.id = ?`,
       [request.params.id]
     );

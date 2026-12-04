@@ -3,20 +3,24 @@
 import { Card, Badge } from '../ui/Card';
 import { Alert } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
-import * as LucideIcons from 'lucide-react';
+import { AlertCircle, CheckCircle2, Heart, Thermometer, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
 
 interface AlertsListProps {
   alerts: Alert[];
 }
 
-type IconName = keyof typeof LucideIcons;
+const alertIcons = new Map<string, LucideIcon>([
+  ['AlertCircle', AlertCircle],
+  ['CheckCircle2', CheckCircle2],
+  ['Heart', Heart],
+  ['Thermometer', Thermometer],
+]);
 
 export function AlertsList({ alerts }: AlertsListProps) {
   const getAlertIcon = (iconName?: string) => {
-    if (!iconName) return <LucideIcons.AlertCircle className="w-5 h-5" />;
-    
-    const Icon = LucideIcons[iconName as IconName];
-    return Icon ? <Icon className="w-5 h-5" /> : <LucideIcons.AlertCircle className="w-5 h-5" />;
+    const Icon = alertIcons.get(iconName ?? '') ?? AlertCircle;
+    return <Icon className="w-5 h-5" />;
   };
 
   const getAlertBgColor = (type: string) => {
@@ -50,9 +54,9 @@ export function AlertsList({ alerts }: AlertsListProps) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white">Alertas recentes</h3>
-          <a href="/alerts" className="text-xs text-primary hover:text-cyan-300">
+          <Link href="/alerts" className="text-xs text-primary hover:text-cyan-300">
             Ver todos
-          </a>
+          </Link>
         </div>
 
         <div className="space-y-3">

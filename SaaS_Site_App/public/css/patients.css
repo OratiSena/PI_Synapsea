@@ -23,9 +23,12 @@
   gap: 14px;
 }
 
-.admin-users-card {
-  margin-top: 18px;
-}
+.patient-simulations { margin-top: 18px; }
+.patient-simulation-case + .patient-simulation-case { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+.patient-simulation-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
+.patient-simulation-header h3, .patient-simulation-case h4 { margin: 0 0 6px; }
+.patient-simulation-header p { color: var(--muted); }
+.patient-simulation-case p { overflow-wrap: anywhere; }
 
 @media (max-width: 620px) {
   .patients-toolbar {

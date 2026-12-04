@@ -19,10 +19,10 @@ router.patch("/", authenticateToken, async (request, response, next) => {
   try {
     await Promise.all(
       Object.entries(accepted).map(([key, value]) => db.query(
-        `INSERT INTO settings (config_key, config_value)
-         VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)`,
-        [key, JSON.stringify(value)]
+        `INSERT INTO synapsea.settings (user_id, config_key, config_value)
+         VALUES (?, ?, ?)
+         ON CONFLICT (user_id, config_key) DO UPDATE SET config_value = EXCLUDED.config_value`,
+        [request.user.id, key, JSON.stringify(value)]
       ))
     );
 
