@@ -1,0 +1,11 @@
+Origem: medições do próprio usuário. Janela: últimas 24 h.
+
+[Oximetria — frequência cardíaca e SpO2 estimadas pelo sensor do protótipo]
+Leituras: 4 (com dedo detectado: 3).
+FC (bpm): mín 72 | média 79 | máx 84 | média na última hora 82.
+SpO2 (%): mín 96 | média 97,0 | máx 98 | média na última hora 97,0.
+Última leitura (há 2 min): dedo NÃO detectado; valores dessa leitura descartados.
+
+[Câmera térmica — temperatura de SUPERFÍCIE em °C, não é temperatura corporal central]
+Quadros: 1. Mínima 29,1 | média 32,0 | máxima 34,6.
+Último quadro (há 10 min): mín 29,1, média 32,0, máx 34,6.

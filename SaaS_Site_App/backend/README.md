@@ -234,34 +234,23 @@ sessão do Synapsea. O histórico fica na página durante a conversa e o
 assistente recebe até quatro turnos anteriores como contexto. Trocar a fonte
 das medições limpa a conversa atual.
 
-O backend chama a URL completa de `LLM_ANALYSIS_URL` com `Authorization: Bearer`
-e o segredo de `LLM_ANALYSIS_TOKEN`. Configure essas variáveis no servidor
-quando o serviço do Vitor estiver disponível. Em produção o endpoint precisa
-aceitar HTTPS e ser acessível ao backend da Vercel. Em desenvolvimento é
-aceito HTTP apenas no loopback. O serviço deve validar o token e responder
-com `Content-Type: application/json` e `{"answer":"..."}` em até 12 segundos.
+O backend conversa com um modelo local no Ollama (`services/llm.service.js`)
+pelo endereço de `OLLAMA_BASE_URL` e o modelo de `OLLAMA_MODEL`. O prompt de
+sistema fica em `services/analysis-prompt.js`. Cada usuário pode enviar até
+`ANALYSIS_RATE_LIMIT` perguntas por minuto, e perguntas que citam sintomas
+graves recebem um aviso fixo do SAMU 192 que não depende do modelo. Se o Ollama
+não responder, a tela mostra o serviço como desconectado e o resto do Synapsea
+segue normal. Na Vercel, `127.0.0.1` não alcança a máquina da LLM; nesse caso
+use o gateway com token e túnel descrito em `AI_LLM/README.md` e configure
+`OLLAMA_BASE_URL` e `OLLAMA_API_KEY` no servidor.
 
-Contrato enviado pelo Synapsea:
-
-```json
-{
-  "version": 1,
-  "question": "O que significa SpO₂?",
-  "history": [],
-  "context": null
-}
-```
-
-Por padrão, `LLM_MEASUREMENTS_ENABLED=false`. Após validar a política de uso
-do serviço privado, habilite a opção para que cada solicitação possa incluir
-resumos de até oito leituras cardíacas e oito térmicas das últimas 24 horas.
-O contexto contém `scope` (`personal` ou `group`), `windowHours`, `cardiac`
-(`bpm`, `spo2`, `minutesAgo`) e `temperature` (`minC`, `avgC`, `maxC`,
-`minutesAgo`). O servidor verifica a propriedade e o acesso ao grupo antes
-da consulta. Nomes, e-mails, IDs, mapas térmicos e sinais brutos são omitidos
-do contexto estruturado. A pergunta e o histórico são entradas do usuário.
-O serviço da IA deve tratar esses textos como entradas não confiáveis e
-aplicar seu próprio controle de volume e retenção.
+Com `ANALYSIS_MEASUREMENTS_ENABLED=true`, cada pergunta pode incluir um resumo
+das últimas 24 horas montado em `services/analysis-context.service.js`:
+quantidade de leituras, mínimo, média e máximo de FC e SpO₂ com dedo detectado,
+média da última hora, temperatura de superfície e idade da última leitura.
+O servidor verifica a propriedade e o acesso ao grupo antes da consulta.
+Nomes, e-mails, IDs, mapas térmicos e sinais brutos nunca vão para o modelo.
+Os logs registram só metadados, sem o texto da pergunta ou da resposta.
 
 ## Ajuda e navegação
 
