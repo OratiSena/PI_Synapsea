@@ -1,6 +1,10 @@
 .account-list-card .card-header { flex-wrap: wrap; }
 .account-role-filter { width: min(100%, 240px); }
 
+.account-access-period { display: grid; justify-items: start; gap: 6px; }
+.account-access-actions { display: flex; align-items: center; gap: 8px; }
+.account-access-actions .select { width: auto; min-width: 116px; min-height: 34px; }
+
 .enrollment-removal {
   display: flex;
   align-items: center;
@@ -21,6 +25,7 @@
 }
 
 .student-links li + li { margin-top: 4px; }
+.student-email { display: inline-block; max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 660px) {
   .student-list-card .data-table,

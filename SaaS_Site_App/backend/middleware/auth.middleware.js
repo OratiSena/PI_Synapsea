@@ -2,6 +2,15 @@ const db = require("../db");
 const { verifyToken } = require("../utils/session-token");
 const { isAdminRole } = require("../utils/roles");
 
+const personalAccessExpiredSql = "(role = 'user' AND COALESCE(personal_access_expires_at <= CURRENT_TIMESTAMP, FALSE))";
+
+function expiredAccessResponse(response, status = 403) {
+  return response.status(status).json({
+    code: "PERSONAL_ACCESS_EXPIRED",
+    error: "Seu período de acesso ao Synapsea terminou. Fale com a administração para renovar."
+  });
+}
+
 function readToken(request) {
   const header = request.headers.authorization || "";
   return header.startsWith("Bearer ") ? header.slice(7).trim() : null;
@@ -20,13 +29,15 @@ async function loadSession(request, response, next, token) {
   try {
     await db.query("SELECT synapsea.expire_student_enrollments()");
     const [user] = await db.query(
-      `SELECT id, name, email, role, session_version FROM synapsea.users
+      `SELECT id, name, email, role, session_version, ${personalAccessExpiredSql} AS "personalAccessExpired"
+       FROM synapsea.users
        WHERE id = ? AND status = 'active' AND email_verification_required = FALSE`,
       [claims.id]
     );
     if (!user || user.session_version !== claims.version) {
       return response.status(401).json({ error: "Sessao invalida. Entre novamente." });
     }
+    if (user.personalAccessExpired) return expiredAccessResponse(response, 401);
     request.user = user;
     return next();
   } catch (error) {
@@ -67,5 +78,7 @@ module.exports = {
   authenticateToken,
   requireAdmin,
   requireProfessor,
-  requireOperationalRole
+  requireOperationalRole,
+  personalAccessExpiredSql,
+  expiredAccessResponse
 };

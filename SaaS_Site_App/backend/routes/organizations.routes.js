@@ -20,7 +20,7 @@ function readEmail(input) {
 async function findTeacher(query, email) {
   const [teacher] = await query(
     `SELECT id FROM synapsea.users WHERE email = ? AND role = 'professor'
-      AND status = 'active' AND NOT email_verification_required`, [email]
+      AND status = 'active' AND NOT email_verification_required FOR UPDATE`, [email]
   );
   return teacher;
 }
@@ -37,9 +37,11 @@ router.get("/", async (request, response, next) => {
         CASE WHEN viewer.role = 'professor' AND EXISTS (
           SELECT 1 FROM synapsea.organization_teachers t WHERE t.organization_id = o.id AND t.teacher_id = viewer.id
         ) THEN COALESCE((
-          SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'expiresAt', s.expires_at) ORDER BY u.name, u.id)
+          SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'email', u.email,
+            'expiresAt', s.expires_at) ORDER BY u.name, u.id)
           FROM synapsea.organization_students s JOIN synapsea.users u ON u.id = s.student_id
-          WHERE s.organization_id = o.id AND u.role = 'aluno' AND u.status = 'active' AND NOT u.email_verification_required
+          WHERE s.organization_id = o.id AND s.expires_at > now()
+            AND u.role = 'aluno' AND u.status = 'active' AND NOT u.email_verification_required
         ), '[]'::jsonb) ELSE '[]'::jsonb END AS students
        FROM synapsea.organizations o CROSS JOIN (SELECT ?::uuid AS id, ?::text AS role) viewer
        WHERE viewer.role = 'system_admin'
@@ -98,14 +100,16 @@ router.post("/:id/teachers", requireAdmin, async (request, response, next) => {
   }
   const scope = adminScope(request.user);
   try {
-    const [link] = await db.query(
-      `INSERT INTO synapsea.organization_teachers (organization_id, teacher_id)
-       SELECT o.id, u.id FROM synapsea.organizations o
-       JOIN synapsea.users u ON u.email = ? AND u.role = 'professor'
-         AND u.status = 'active' AND NOT u.email_verification_required
-       WHERE o.id = ? AND ${scope.sql}
-       ON CONFLICT DO NOTHING RETURNING organization_id`, [email, id, ...scope.params]
-    );
+    const link = await db.transaction(async (query) => {
+      const teacher = await findTeacher(query, email);
+      if (!teacher) return null;
+      const [row] = await query(
+        `INSERT INTO synapsea.organization_teachers (organization_id, teacher_id)
+         SELECT o.id, ? FROM synapsea.organizations o WHERE o.id = ? AND ${scope.sql}
+         ON CONFLICT DO NOTHING RETURNING organization_id`, [teacher.id, id, ...scope.params]
+      );
+      return row;
+    });
     if (!link) return response.status(409).json({ error: "Professor ou organização indisponível, ou vínculo já existente." });
     response.status(201).json({ data: { linked: true } });
   } catch (error) { next(error); }

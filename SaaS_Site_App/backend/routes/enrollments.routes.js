@@ -200,4 +200,76 @@ router.post("/remove", async (request, response, next) => {
   } catch (error) { next(error); }
 });
 
+async function removeStaffOrganization(query, accountId, organizationId, administratorId) {
+  await query(
+    `DELETE FROM synapsea.class_teachers link USING synapsea.classes c
+     WHERE link.class_id = c.id AND link.teacher_id = ? AND c.organization_id = ?`,
+    [accountId, organizationId]
+  );
+  await query("DELETE FROM synapsea.organization_teachers WHERE teacher_id = ? AND organization_id = ?",
+    [accountId, organizationId]);
+  await query("DELETE FROM synapsea.organization_admins WHERE admin_id = ? AND organization_id = ?",
+    [accountId, organizationId]);
+  await query(
+    `UPDATE synapsea.join_requests SET status = 'rejected', decided_at = now(), decided_by = ?
+     WHERE organization_id = ? AND status = 'pending' AND (student_id = ? OR invited_by = ?)`,
+    [administratorId, organizationId, accountId, accountId]
+  );
+  const [result] = await query("SELECT synapsea.remove_student_enrollment(?, ?, FALSE) AS removed",
+    [accountId, organizationId]);
+  if (result.removed) return;
+  // Clear class-only student links left by older data.
+  await query(
+    `DELETE FROM synapsea.group_students link USING synapsea.class_groups g, synapsea.classes c
+     WHERE link.group_id = g.id AND g.class_id = c.id AND link.student_id = ? AND c.organization_id = ?`,
+    [accountId, organizationId]
+  );
+  await query(
+    `DELETE FROM synapsea.class_students link USING synapsea.classes c
+     WHERE link.class_id = c.id AND link.student_id = ? AND c.organization_id = ?`,
+    [accountId, organizationId]
+  );
+}
+
+router.post("/remove-staff", async (request, response, next) => {
+  if (request.user.role !== "system_admin") {
+    return response.status(403).json({ error: "Somente administradores do sistema podem retirar este vínculo." });
+  }
+  const { accountId, scope, targetId } = request.body || {};
+  const all = scope === "all";
+  if (!isUuid(accountId) || (!all && (scope !== "organization" || !isUuid(targetId)))) {
+    return response.status(400).json({ error: "Selecione a conta e a organização a retirar." });
+  }
+  try {
+    const removed = await db.transaction(async (query) => {
+      const [account] = await query(
+        `SELECT role FROM synapsea.users WHERE id = ? AND role IN ('admin', 'professor') FOR UPDATE`, [accountId]
+      );
+      if (!account) return null;
+      const organizations = await query(
+        `SELECT DISTINCT organization_id FROM synapsea.academic_memberships
+         WHERE user_id = ? ${all ? "" : "AND organization_id = ?"} ORDER BY organization_id`,
+        all ? [accountId] : [accountId, targetId]
+      );
+      if (!all && !organizations.length) return null;
+      for (const { organization_id: organizationId } of organizations) {
+        await removeStaffOrganization(query, accountId, organizationId, request.user.id);
+      }
+      const [updated] = await query(
+        `UPDATE synapsea.users u SET role = CASE
+           WHEN EXISTS (SELECT 1 FROM synapsea.academic_memberships m
+             WHERE m.user_id = u.id AND m.role = u.role) THEN u.role
+           WHEN EXISTS (SELECT 1 FROM synapsea.organization_students s
+             WHERE s.student_id = u.id AND s.expires_at > now()) THEN 'aluno'
+           ELSE 'user' END,
+           session_version = session_version + 1, updated_at = now()
+         WHERE u.id = ? RETURNING id, role`, [accountId]
+      );
+      return updated;
+    });
+    if (!removed) return response.status(404).json({ error: "Vínculo de professor ou administrador da organização não encontrado." });
+    response.json({ data: removed });
+  } catch (error) { next(error); }
+});
+
 module.exports = router;

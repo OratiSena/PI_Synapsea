@@ -65,7 +65,12 @@
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
     });
-    if (response.status === 401 && token && getToken() === token) endSession();
+    if (response.status === 401 && token) {
+      const details = await response.clone().json().catch(() => null);
+      if (getToken() === token) {
+        endSession(details?.code === "PERSONAL_ACCESS_EXPIRED" ? `${loginUrl()}?account=access-expired` : loginUrl());
+      }
+    }
     return response;
   }
   function applyPermissions() {

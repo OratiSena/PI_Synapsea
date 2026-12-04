@@ -17,7 +17,9 @@ router.get("/", async (request, response, next) => {
           SELECT ct.teacher_id FROM synapsea.class_teachers ct WHERE ct.class_id = c.id
         ) ELSE ARRAY[]::uuid[] END AS "teacherIds",
         CASE WHEN viewer.role = 'professor' THEN COALESCE((
-          SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name) ORDER BY u.name, u.id)
+          SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'email',
+            CASE WHEN ${studentOrganizationScope("c.organization_id", "u.id")} THEN u.email END)
+            ORDER BY u.name, u.id)
           FROM synapsea.users u
           WHERE u.role = 'aluno' AND u.status = 'active' AND NOT u.email_verification_required
             AND (EXISTS (
@@ -31,7 +33,9 @@ router.get("/", async (request, response, next) => {
           SELECT jsonb_agg(jsonb_build_object(
             'id', g.id, 'name', g.name,
             'students', CASE WHEN viewer.role IN ('system_admin', 'admin', 'professor') THEN COALESCE((
-              SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name) ORDER BY u.name, u.id)
+              SELECT jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name, 'email',
+                CASE WHEN viewer.role = 'professor' AND ${studentOrganizationScope("c.organization_id", "u.id")}
+                  THEN u.email END) ORDER BY u.name, u.id)
               FROM synapsea.group_students gs JOIN synapsea.users u ON u.id = gs.student_id
               WHERE gs.group_id = g.id
                 AND (viewer.role IN ('system_admin', 'admin') OR (u.role = 'aluno' AND u.status = 'active' AND NOT u.email_verification_required))
@@ -127,8 +131,13 @@ router.post("/", async (request, response, next) => {
     return response.status(400).json({ error: "Selecione a organizacao da turma." });
   }
   try {
-    const [row] = await db.query(
-      `WITH created AS (
+    const row = await db.transaction(async (query) => {
+      const [teacher] = await query(
+        "SELECT id FROM synapsea.users WHERE id = ? AND role = 'professor' FOR UPDATE", [request.user.id]
+      );
+      if (!teacher) return null;
+      const [created] = await query(
+        `WITH created AS (
         INSERT INTO synapsea.classes (name, organization_id)
         SELECT ?, ot.organization_id FROM synapsea.organization_teachers ot
         WHERE ot.organization_id = ? AND ot.teacher_id = ?
@@ -137,9 +146,11 @@ router.post("/", async (request, response, next) => {
         INSERT INTO synapsea.class_teachers (class_id, teacher_id)
         SELECT id, ? FROM created
       )
-      SELECT id, name, organization_id AS "organizationId" FROM created`,
-      [name, organizationId, request.user.id, request.user.id]
-    );
+        SELECT id, name, organization_id AS "organizationId" FROM created`,
+        [name, organizationId, teacher.id, teacher.id]
+      );
+      return created;
+    });
     if (!row) return response.status(403).json({ error: "Organizacao fora do seu escopo." });
     response.status(201).json({ data: row });
   } catch (error) { next(error); }

@@ -137,7 +137,6 @@
           </label></div>
         </div>
         <div class="form-actions">
-          <button class="btn btn-sm" type="button" data-find-pcb>Buscar placas próximas</button>
           <button class="btn btn-sm btn-primary" type="submit">Conectar por ID</button>
         </div>
       </form>` : ""}
@@ -341,32 +340,6 @@
     document.getElementById("pcb-credential").showModal();
   }
 
-  async function connectNearby(button) {
-    const form = button.closest("form[data-pcb-form]");
-    button.disabled = true;
-    let device;
-    try {
-      device = await window.SynapseaBluetooth.choose();
-      const result = await api(form.dataset.classPath, "POST", { deviceId: device.id, kind: device.kind });
-      try {
-        await device.configure(result.token);
-        showToast("PCB vinculada e configurada por Bluetooth.");
-      } catch (_error) {
-        showPcbCredential(result);
-        showToast("PCB vinculada. Copie o token para configurar a placa manualmente.", "error");
-      }
-      await loadClasses();
-    } catch (error) {
-      const message = error.name === "NotFoundError"
-        ? "Nenhuma PCB compatível foi selecionada. Você pode informar o ID da placa."
-        : error.message;
-      showToast(message, "error");
-    } finally {
-      device?.disconnect();
-      button.disabled = false;
-    }
-  }
-
   let checkingApplicantRole = false;
   async function refreshApplicantRole() {
     if (document.hidden || !isApplicant() || checkingApplicantRole) return;
@@ -491,11 +464,6 @@
       saveChanges(addPatient, async () => {
         await api(path, "POST", { patientId: addPatient.dataset.addPatient });
       });
-      return;
-    }
-    const findPcb = event.target.closest("[data-find-pcb]");
-    if (findPcb) {
-      connectNearby(findPcb);
       return;
     }
     const decision = event.target.closest("[data-request-id]");

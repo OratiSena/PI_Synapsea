@@ -1,6 +1,10 @@
 (function () {
   "use strict";
   let accounts = [];
+  const accessPeriods = Array.from({ length: 12 }, (_, index) => {
+    const months = index + 1;
+    return `<option value="${months}">${months} ${months === 1 ? "mês" : "meses"}</option>`;
+  }).join("");
 
   async function loadUsers() {
     if (!isAdmin()) return;
@@ -31,7 +35,8 @@
       return;
     }
     container.innerHTML = `<div class="table-wrap"><table class="data-table">
-      <thead><tr><th>Nome</th><th>Email</th><th>Permissão</th><th>Status</th><th>Matrícula</th></tr></thead>
+      <thead><tr><th>Nome</th><th>Email</th><th>Permissão</th>${isSystemAdmin ? "<th>Prazo de acesso</th>" : ""}
+        <th>Status</th><th>${isSystemAdmin ? "Matrícula ou vínculo" : "Matrícula"}</th></tr></thead>
       <tbody>${users.map((user) => `<tr>
         <td><strong>${escapeHtml(user.name)}</strong></td>
         <td>${escapeHtml(user.email)}</td>
@@ -41,41 +46,103 @@
           <button type="button" class="btn btn-sm" data-promote-user-id="${escapeHtml(user.id)}"
                   data-promote-user-name="${escapeHtml(user.name)}">Tornar professor</button>` : ""}
         </td>
+        ${isSystemAdmin ? `<td>${user.role === "user" ? accessControls(user) : "—"}</td>` : ""}
         <td><span class="badge badge-${user.emailVerificationRequired ? "warning" : getStatusColor(user.status)}">${user.emailVerificationRequired ? "E-mail pendente" : escapeHtml(getStatusLabel(user.status))}</span></td>
         <td>${removalControls(user)}</td>
       </tr>`).join("")}</tbody>
     </table></div>`;
   }
 
+  function accessControls(user) {
+    const expiresAt = user.personalAccessExpiresAt;
+    const description = expiresAt ? `${user.personalAccessExpired ? "Venceu em" : "Válido até"} ${formatDateTime(expiresAt)}`
+      : "Prazo ainda não definido";
+    return `<form class="account-access-period" data-access-user-id="${escapeHtml(user.id)}">
+      <div class="account-access-actions">
+        <select class="select" name="months" required aria-label="Prazo de acesso de ${escapeHtml(user.name)}">
+          <option value="" selected disabled>Selecione</option>${accessPeriods}
+        </select>
+        <button class="btn btn-sm" type="submit">Salvar prazo</button>
+      </div>
+      <small class="${user.personalAccessExpired ? "badge badge-warning" : "muted"}" data-access-expiry>${escapeHtml(description)}</small>
+    </form>`;
+  }
+
+  async function saveAccessPeriod(form) {
+    const select = form.elements.months;
+    const months = Number(select.value);
+    const button = form.querySelector("button");
+    const user = accounts.find((account) => account.id === form.dataset.accessUserId);
+    if (!user || button.disabled || !Number.isInteger(months) || months < 1 || months > 12) return;
+    button.disabled = true;
+    select.disabled = true;
+    try {
+      const response = await authFetch(`/api/auth/users/${encodeURIComponent(user.id)}/access-period`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ months })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Não foi possível salvar o prazo.");
+      user.personalAccessExpiresAt = payload.data.personalAccessExpiresAt;
+      user.personalAccessExpired = false;
+      const expiry = form.querySelector("[data-access-expiry]");
+      expiry.className = "muted";
+      expiry.textContent = `Válido até ${formatDateTime(user.personalAccessExpiresAt)}`;
+      select.value = "";
+      showToast("Prazo de acesso atualizado.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      select.disabled = false;
+    }
+  }
+
   function removalControls(user) {
-    const organizations = user.studentOrganizations || [];
-    if (!organizations.length) return "—";
+    const isSystemAdmin = getCurrentUser()?.role === "system_admin";
+    const staff = isSystemAdmin && ["professor", "admin"].includes(user.role);
+    const organizations = (staff ? user.staffOrganizations : user.studentOrganizations) || [];
+    if (!organizations.length && !staff) return "—";
     const choices = organizations.map(({ id, name }) =>
       `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`
     ).join("");
-    const all = getCurrentUser()?.role === "system_admin" && organizations.length > 1
+    const all = isSystemAdmin && organizations.length > 1
       ? '<option value="all">Todas as organizações</option>' : "";
     return `<div class="enrollment-removal">
-      <select class="select" aria-label="Organização de ${escapeHtml(user.name)}">${choices}${all}</select>
+      ${organizations.length ? `<select class="select" aria-label="Organização de ${escapeHtml(user.name)}">${choices}${all}</select>` : ""}
       <button type="button" class="btn btn-danger btn-sm" data-withdraw-id="${escapeHtml(user.id)}"
-        data-student-name="${escapeHtml(user.name)}">Retirar matrícula</button>
+        ${staff ? "data-withdraw-staff" : ""} data-account-name="${escapeHtml(user.name)}">${staff
+          ? (organizations.length ? "Retirar vínculo" : "Retirar cargo") : "Retirar matrícula"}</button>
     </div>`;
   }
 
   async function removeEnrollment(button) {
     const select = button.parentElement.querySelector("select");
-    const target = select.value;
-    const place = select.selectedOptions[0].textContent;
-    const impact = target === "all" ? "todas as organizações" : `“${place}”`;
-    if (!window.confirm(`Retirar a matrícula de “${button.dataset.studentName}” em ${impact}?\n\nO acesso acadêmico será encerrado. A conta pessoal e as medições serão preservadas.`)) return;
+    const target = select?.value || "all";
+    const staff = button.hasAttribute("data-withdraw-staff");
+    const name = button.dataset.accountName;
+    const place = target === "all" ? "todas as organizações" : `“${select.selectedOptions[0].textContent}”`;
+    const question = select ? `Retirar ${staff ? "o vínculo" : "a matrícula"} de “${name}” em ${place}?`
+      : `Retirar o cargo acadêmico de “${name}”?`;
+    if (!window.confirm(`${question}\n\nO acesso acadêmico nesse escopo será encerrado. A conta pessoal e as medições serão preservadas.`)) return;
+    const scope = target === "all" ? "all" : "organization";
+    const targetId = scope === "organization" ? target : undefined;
     button.disabled = true;
     try {
-      await SynapseaAPI.withdrawEnrollment({
-        studentId: button.dataset.withdrawId,
-        scope: target === "all" ? "all" : "organization",
-        targetId: target === "all" ? undefined : target
-      });
-      showToast("Matrícula retirada.");
+      if (staff) {
+        const response = await authFetch("/api/enrollments/remove-staff", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accountId: button.dataset.withdrawId, scope, targetId })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Não foi possível retirar o vínculo.");
+        showToast(`Vínculo retirado. Perfil atual: ${roleLabel(payload.data.role)}.`);
+      } else {
+        await SynapseaAPI.withdrawEnrollment({ studentId: button.dataset.withdrawId, scope, targetId });
+        showToast("Matrícula retirada.");
+      }
       await loadUsers();
     } catch (error) {
       button.disabled = false;
@@ -86,6 +153,12 @@
   window.addEventListener("synapsea:layout-ready", () => {
     if (!isAdmin()) return;
     document.getElementById("account-role-filter").addEventListener("change", renderUsers);
+    document.getElementById("users-content")?.addEventListener("submit", (event) => {
+      const form = event.target.closest("[data-access-user-id]");
+      if (!form || getCurrentUser()?.role !== "system_admin") return;
+      event.preventDefault();
+      saveAccessPeriod(form);
+    });
     document.getElementById("users-content")?.addEventListener("click", async (event) => {
       const removal = event.target.closest("[data-withdraw-id]");
       if (removal && isAdmin()) {

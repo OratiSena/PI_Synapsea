@@ -28,6 +28,7 @@
     const accountStatus = new URLSearchParams(window.location.search).get("account");
     if (accountStatus === "password") setMessage("Senha alterada. Entre com a nova senha.", "info");
     if (accountStatus === "deleted") setMessage("Sua conta foi excluída.", "info");
+    if (accountStatus === "access-expired") setMessage("Seu período de acesso ao Synapsea terminou. Fale com a administração para renovar.");
     fetch(API_URL)
       .then((response) => response.json())
       .then(({ data }) => {

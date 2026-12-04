@@ -1,8 +1,8 @@
 const bcrypt = require("bcryptjs");
 const express = require("express");
 const db = require("../db");
-const { authenticateToken, requireAdmin } = require("../middleware/auth.middleware");
-const { adminAccountVisibility } = require("../utils/access");
+const { authenticateToken, requireAdmin, personalAccessExpiredSql, expiredAccessResponse } = require("../middleware/auth.middleware");
+const { adminAccountVisibility, isUuid } = require("../utils/access");
 const { createToken } = require("../utils/session-token");
 const {
   isValidEmail, createAccountToken, hashAccountToken, sendAccountEmail
@@ -85,7 +85,7 @@ router.post("/login", async (request, response, next) => {
     await db.query("SELECT synapsea.expire_student_enrollments()");
     const rows = await db.query(
       `SELECT id, name, email, password_hash, role, status, session_version, email_verification_required,
-        created_at AS "createdAt", updated_at AS "updatedAt"
+        created_at AS "createdAt", updated_at AS "updatedAt", ${personalAccessExpiredSql} AS "personalAccessExpired"
        FROM synapsea.users WHERE email = ? LIMIT 1`,
       [email]
     );
@@ -99,10 +99,12 @@ router.post("/login", async (request, response, next) => {
     if (user.email_verification_required) {
       return response.status(403).json({ code: "EMAIL_CONFIRMATION_REQUIRED", error: "Confirme seu e-mail antes de entrar." });
     }
+    if (user.personalAccessExpired) return expiredAccessResponse(response);
     const token = createToken(user);
     delete user.password_hash;
     delete user.session_version;
     delete user.email_verification_required;
+    delete user.personalAccessExpired;
     response.json({ data: { token, user } });
   } catch (error) {
     next(error);
@@ -334,6 +336,8 @@ router.get("/users", authenticateToken, requireAdmin, async (request, response, 
       : adminAccountVisibility(request.user.id, "u", true);
     const rows = await db.query(`SELECT ${userColumns},
       email_verification_required AS "emailVerificationRequired",
+      CASE WHEN u.role = 'user' THEN u.personal_access_expires_at END AS "personalAccessExpiresAt",
+      ${personalAccessExpiredSql} AS "personalAccessExpired",
       CASE WHEN ${isGlobal ? "u.role = 'admin'" : "FALSE"} THEN (
         SELECT o.name FROM synapsea.organization_admins oa
         JOIN synapsea.organizations o ON o.id = oa.organization_id
@@ -344,7 +348,13 @@ router.get("/users", authenticateToken, requireAdmin, async (request, response, 
         SELECT jsonb_agg(jsonb_build_object('id', o.id, 'name', o.name) ORDER BY o.name, o.id)
         FROM synapsea.organization_students m JOIN synapsea.organizations o ON o.id = m.organization_id
         WHERE m.student_id = u.id AND ${isGlobal ? "TRUE" : "EXISTS (SELECT 1 FROM synapsea.organization_admins oa WHERE oa.organization_id = o.id AND oa.admin_id = ?)"}
-      ), '[]'::jsonb) ELSE '[]'::jsonb END AS "studentOrganizations"
+      ), '[]'::jsonb) ELSE '[]'::jsonb END AS "studentOrganizations",
+      CASE WHEN ${isGlobal ? "u.role IN ('admin', 'professor')" : "FALSE"} THEN COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('id', o.id, 'name', o.name) ORDER BY o.name, o.id)
+        FROM synapsea.organizations o WHERE EXISTS (
+          SELECT 1 FROM synapsea.academic_memberships m WHERE m.organization_id = o.id AND m.user_id = u.id
+        )
+      ), '[]'::jsonb) ELSE '[]'::jsonb END AS "staffOrganizations"
       FROM synapsea.users u WHERE ${visible.sql}
       ORDER BY CASE u.role
         WHEN 'system_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'professor' THEN 3
@@ -354,6 +364,28 @@ router.get("/users", authenticateToken, requireAdmin, async (request, response, 
   } catch (error) {
     next(error);
   }
+});
+
+router.patch("/users/:id/access-period", authenticateToken, async (request, response, next) => {
+  if (request.user.role !== "system_admin") {
+    return response.status(403).json({ error: "Somente administradores do sistema podem definir o período de acesso." });
+  }
+  const { id } = request.params;
+  const { months } = request.body || {};
+  if (!isUuid(id) || !Number.isInteger(months) || months < 1 || months > 12) {
+    return response.status(400).json({ error: "Selecione um período de 1 a 12 meses." });
+  }
+  try {
+    const [user] = await db.query(
+      `UPDATE synapsea.users
+       SET personal_access_expires_at = CURRENT_TIMESTAMP + make_interval(months => ?)
+       WHERE id = ? AND role = 'user'
+       RETURNING id, personal_access_expires_at AS "personalAccessExpiresAt"`,
+      [months, id]
+    );
+    if (!user) return response.status(404).json({ error: "Conta com perfil Usuário não encontrada." });
+    response.json({ data: user });
+  } catch (error) { next(error); }
 });
 
 router.patch("/users/:id/role", authenticateToken, requireAdmin, async (request, response, next) => {
