@@ -33,3 +33,8 @@ Na versão originalmente validada, a rede local fecha após dois minutos quando 
 ## Migrar para a PCB Rev.C
 
 Use o sketch `Synapsea_Display_RevC`, a configuração [RevCHardware.h](Synapsea_ESP32_Thermal/Synapsea_Display_RevC/RevCHardware.h) e a [referência de pinagem](Synapsea_ESP32_Thermal/SYNAPSEA_Pinagem_Termica_Benafle.txt). Antes de energizar, confira orientação dos conectores, continuidade, alimentação de 3,3 V e terra. O MI0802 usa as conexões internas do módulo Waveshare. O TFT ILI9341 usa SPI com GPIO11/12/13, CS 14, DC 47 e RESET 39. Valide em bancada o display e o backlight. Touch, IRQ e botão requerem validação física de pinagem e conflitos. GPIO8 permanece como entrada de leitura. Provisione uma credencial individual da API e uma senha de AP para cada placa instalada. Repita o roteiro físico acima antes de considerar a migração validada.
+## Endereço oficial e manutenção
+
+O [site oficial](https://synapsea-rho.vercel.app/pages/monitoring.html) usa login próprio do Synapsea. Antes de redirecionar a placa, confirme no [registro de continuidade](CONTINUIDADE_SYNAPSEA.md) que o firmware e a credencial individual do dispositivo estão liberados para o ambiente oficial. O roteiro abaixo continua válido para o Preview enquanto a placa estiver configurada para esse ambiente.
+
+Use apenas o dispositivo e a conta restrita da demonstração durante a banca. Guarde credenciais fora do repositório. Para liberar a operação contínua, acompanhe a capacidade do banco e a frequência de gravação. Preserve o binário anterior e sua tabela de partições para recuperação.
