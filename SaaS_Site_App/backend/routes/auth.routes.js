@@ -105,6 +105,7 @@ router.post("/login", async (request, response, next) => {
     delete user.session_version;
     delete user.email_verification_required;
     delete user.personalAccessExpired;
+    if (user.id === process.env.SYNAPSEA_THERMAL_DEMO_USER_ID) user.thermalDemo = true;
     response.json({ data: { token, user } });
   } catch (error) {
     next(error);

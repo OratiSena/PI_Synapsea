@@ -156,4 +156,22 @@ test("API térmica com PostgreSQL descartável", { skip: !databaseUrl }, async (
   }
   const persisted = await admin.query("SELECT count(*)::int AS count FROM synapsea.temperature_readings WHERE device_id = ANY($1::varchar[])", [devices]);
   assert.equal(persisted.rows[0].count, 4);
+
+  process.env.SYNAPSEA_THERMAL_DEMO_USER_ID = student;
+  process.env.SYNAPSEA_THERMAL_DEMO_DEVICE_ID = devices[1];
+  t.after(() => {
+    delete process.env.SYNAPSEA_THERMAL_DEMO_USER_ID;
+    delete process.env.SYNAPSEA_THERMAL_DEMO_DEVICE_ID;
+  });
+  const demoHeaders = { Authorization: "Bearer " + createToken({ id: student, session_version: 0 }) };
+  const demoReading = await fetch(endpoint + "/latest", { headers: demoHeaders });
+  assert.equal((await demoReading.json()).data.deviceId, devices[1]);
+  const foreignReading = await fetch(endpoint + "/latest?deviceId=" + devices[0], { headers: demoHeaders });
+  assert.equal((await foreignReading.json()).data, null);
+  const demoDevices = await fetch(new URL("/api/devices", endpoint), { headers: demoHeaders });
+  assert.deepEqual((await demoDevices.json()).data.map(({ id }) => id), [devices[1]]);
+  for (const path of ["/api/temperature/history", "/api/patients", "/api/vitals/latest"]) {
+    const response = await fetch(new URL(path, endpoint), { headers: demoHeaders });
+    assert.equal(response.status, 403);
+  }
 });

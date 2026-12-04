@@ -3,6 +3,7 @@ const { verifyToken } = require("../utils/session-token");
 const { isAdminRole } = require("../utils/roles");
 
 const personalAccessExpiredSql = "(role = 'user' AND COALESCE(personal_access_expires_at <= CURRENT_TIMESTAMP, FALSE))";
+const demonstrationPaths = new Set(["/api/auth/me", "/api/devices", "/api/temperature/latest"]);
 
 function expiredAccessResponse(response, status = 403) {
   return response.status(status).json({
@@ -38,6 +39,16 @@ async function loadSession(request, response, next, token) {
       return response.status(401).json({ error: "Sessao invalida. Entre novamente." });
     }
     if (user.personalAccessExpired) return expiredAccessResponse(response, 401);
+    if (user.id === process.env.SYNAPSEA_THERMAL_DEMO_USER_ID) {
+      const pathname = request.originalUrl.split("?")[0];
+      const deviceId = process.env.SYNAPSEA_THERMAL_DEMO_DEVICE_ID;
+      const permitted = (request.method === "GET" && demonstrationPaths.has(pathname))
+        || (request.method === "POST" && pathname === "/api/auth/logout");
+      if (!deviceId || !permitted) {
+        return response.status(403).json({ error: "A conta de demonstração tem acesso somente ao monitoramento térmico." });
+      }
+      user.demonstrationDeviceId = deviceId;
+    }
     request.user = user;
     return next();
   } catch (error) {
