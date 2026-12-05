@@ -117,6 +117,98 @@
       </div>`;
   }
 
+  // Atualização dos cartões cardíacos: rápida e leve (só a última leitura),
+  // separada da atualização completa (histórico, alertas, dispositivos).
+  const FAST_REFRESH_MS = 2000;
+  const FULL_REFRESH_MS = Math.max(API_CONFIG.refreshInterval, 10000);
+  // O firmware omite as grandezas que não estão válidas naquele instante.
+  // Cada cartão mostra a última leitura válida por até HOLD_MS, com a idade;
+  // depois disso volta a "Sem leitura". Dedo retirado limpa tudo na hora.
+  const HOLD_MS = 15000;
+  let currentSource = null;
+  let held = {};
+  let heldKey = "";
+  let fastBusy = false;
+
+  function absorbVitals(sourceKey, vitals) {
+    if (heldKey !== sourceKey) {
+      held = {};
+      heldKey = sourceKey;
+    }
+    if (!vitals) return;
+    const ts = Date.parse(vitals.timestamp) || 0;
+    if (held.lastTs && ts < held.lastTs) return;  // leitura mais antiga que a já vista
+    if (ts > (held.lastTs || 0)) {
+      held.lastTs = ts;
+      held.seenAt = Date.now();
+    }
+    if (vitals.fingerDetected === false) {
+      held = { lastTs: held.lastTs, seenAt: held.seenAt, noFinger: true };
+      return;
+    }
+    held.noFinger = false;
+    metrics.forEach(({ key }) => {
+      if (vitals[key] != null && vitals[key] !== "") held[key] = { value: vitals[key], ts };
+    });
+  }
+
+  function heldVitals() {
+    const values = {};
+    const ages = {};
+    // Idade medida pelo relógio do dispositivo (diferença entre leituras) mais o
+    // tempo local desde a última leitura nova: imune a relógios desalinhados.
+    const sinceSeen = held.seenAt ? Date.now() - held.seenAt : 0;
+    metrics.forEach(({ key }) => {
+      const entry = held[key];
+      if (!entry) return;
+      const age = Math.max(0, held.lastTs - entry.ts) + sinceSeen;
+      if (age <= HOLD_MS) {
+        values[key] = entry.value;
+        ages[key] = age;
+      }
+    });
+    return { values, ages };
+  }
+
+  function renderBoardVitals() {
+    const { values, ages } = heldVitals();
+    metrics.forEach((metric) => {
+      if (metric.key === "temperature") return;  // cartão térmico tem renderização própria
+      if (values[metric.key] == null) {
+        setText(metric.valueId, "--");
+        setText(metric.statusId, held.noFinger ? "Sem dedo no sensor" : "Sem leitura");
+        return;
+      }
+      setText(metric.valueId, formatValue(values[metric.key], metric.decimals));
+      const seconds = Math.round(ages[metric.key] / 1000);
+      setText(metric.statusId, seconds <= 3 ? "Leitura recebida agora" : `Leitura de ${seconds} s atrás`);
+    });
+    const status = calculateGeneralStatus(values);
+    setText("metric-general", getStatusLabel(status));
+    setText("status-general", status === "unknown"
+      ? (held.noFinger ? "Sem dedo no sensor" : "Aguardando dados") : "Indicador estimado");
+  }
+
+  function cardiacQuery(source) {
+    const params = new URLSearchParams([["deviceId", source.devices[0].id]]);
+    if (source.groupId) params.set("groupId", source.groupId);
+    return `?${params}`;
+  }
+
+  async function refreshVitalsFast() {
+    const source = currentSource;
+    if (fastBusy || document.hidden || source?.type !== "pcb") return;
+    fastBusy = true;
+    try {
+      const vitals = await getLatestVitals(cardiacQuery(source));
+      if (source !== currentSource) return;
+      if (vitals) absorbVitals(source.key, vitals);
+      renderBoardVitals();  // mesmo sem resposta: atualiza a idade e expira valores antigos
+    } finally {
+      fastBusy = false;
+    }
+  }
+
   const selector = document.getElementById("dashboard-source");
   const empty = { vitals: null, history: [], temperature: null, temperatureHistory: [], alerts: [], insight: null };
   let options = [];
@@ -261,7 +353,13 @@
         <td>${escapeHtml(reading.respiration ?? "—")}</td><td>${escapeHtml(reading.stressIndex ?? "—")}</td>
       </tr>`).join("");
     }
-    renderVitals(vitals, simulated);
+    currentSource = source;
+    if (board) {
+      absorbVitals(board.key, vitals);
+      renderBoardVitals();
+    } else {
+      renderVitals(vitals, simulated);
+    }
     chartData = { history: readings, temperatureHistory, simulated };
     renderChart();
     renderSummary(readings, temperatureHistory, alerts, simulated, loading);
@@ -318,7 +416,8 @@
       loadDashboard(true);
     });
     loadDashboard();
-    window.setInterval(loadDashboard, API_CONFIG.refreshInterval);
+    window.setInterval(loadDashboard, FULL_REFRESH_MS);
+    window.setInterval(refreshVitalsFast, FAST_REFRESH_MS);
     let resizeTimer;
     window.addEventListener("resize", () => {
       window.clearTimeout(resizeTimer);
